@@ -1,17 +1,13 @@
 {
-  "name": "meine-app",
+  "name": "tabi",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "App-Vorlage: Web/iPhone (PWA), Windows, Mac, verschlüsselter Abgleich",
+  "description": "Tabi – Reise-App (PWA) mit verschlüsseltem Abgleich",
   "scripts": {
     "build": "node build.cjs",
     "demo": "node build.cjs --demo",
     "test": "node test/check.cjs",
-    "icons": "node tools/icons.cjs",
-    "tauri": "tauri"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2"
+    "icons": "node tools/icons.cjs"
   }
 }

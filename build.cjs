@@ -9,7 +9,7 @@ const out = path.join(root, "web");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 const cfg = JSON.parse(read("app.config.json"));
 
-const js = ["window.APP_CONFIG = " + JSON.stringify(cfg) + ";", demo ? read("app/beispiel.js") : "", read("app/sync.js"), read("app/app.js")].join("\n");
+const js = ["window.APP_CONFIG = " + JSON.stringify(cfg) + ";", demo ? read("app/beispiel.js") : "", read("app/katalog.js"), read("app/sync.js"), read("app/app.js")].join("\n");
 const css = read("app/tokens.css") + "\n" + read("app/app.css");
 const version = crypto.createHash("sha256").update(js + css).digest("hex").slice(0, 10);
 const e = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

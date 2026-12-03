@@ -1,10 +1,10 @@
 {
-  "name": "Meine App",
-  "id": "meineapp",
-  "beschreibung": "Meine eigene App",
+  "name": "Tabi",
+  "id": "tabi",
+  "beschreibung": "Reise-App Japan & Taiwan: Plan, Aktivitäten, Budget, Ausgaben",
   "server": "",
-  "farbe": "#8F84FF",
-  "hintergrund": "#111216",
-  "bundleId": "de.meineapp.app",
+  "farbe": "#8FB0FF",
+  "hintergrund": "#14161D",
+  "bundleId": "de.tabi.app",
   "version": "0.1.0"
 }

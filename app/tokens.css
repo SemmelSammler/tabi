@@ -1,26 +1,23 @@
 /* Design-Regeln: ALLE Farben, Abstände, Radien und Schriften kommen von hier.
-   Neue Seiten benutzen nur diese Variablen, dann passt alles automatisch zusammen (hell und dunkel). */
+   Eine Schrift (Systemschrift), 5 Größen, 2 Gewichte, Abstände im 4-px-Raster. Dunkel ist Standard. */
 :root {
-  /* Farben (hell) */
-  --bg: #F4F4F7; --surface: #FFFFFF; --surface-2: #EEEEF3; --line: #E2E3EA;
-  --ink: #14151A; --muted: #5E6270; --accent: #6A5AE0; --on-accent: #FFFFFF;
-  --pos: #12805C; --neg: #C4314B;
-  /* Abstände: nur diese Stufen benutzen */
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
-  --pad: 20px;            /* Seitenrand am Handy */
-  /* Radien */
-  --r-s: 8px; --r-m: 12px; --r-l: 18px; --r-xl: 28px;
-  /* Schrift */
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-  --t-xs: 12px; --t-s: 13px; --t-m: 15px; --t-l: 17px; --t-xl: 20px; --t-xxl: 28px; --t-hero: 40px;
-  color-scheme: light;
+  --bg: #14161d; --surface: #1c1f28; --surface-2: #262a36; --line: #2c3140;
+  --ink: #ece9e3; --muted: #9aa0ad; --faint: #6b7180;
+  --accent: #8fb0ff; --on-accent: #0f1424;
+  --jp: #e8a37c; --tw: #74c7a6; --ok: #7fd1a0; --warn: #e9c46a; --bad: #ef8a80;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", "Noto Sans TC", sans-serif;
+  --t1: 12px; --t2: 14px; --t3: 16px; --t4: 20px; --t5: 32px;
+  --sp1: 4px; --sp2: 8px; --sp3: 12px; --sp4: 16px; --sp5: 24px; --sp6: 32px;
+  --r-ctl: 10px; --r-card: 16px;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  color-scheme: dark;
 }
-/* Dunkel: nach System, außer der Nutzer hat in „Mehr“ etwas gewählt */
-@media (prefers-color-scheme: dark) { :root:not([data-mode="hell"]) {
-  --bg: #0B0B0E; --surface: #17181D; --surface-2: #23242B; --line: #2A2B33;
-  --ink: #F2F3F5; --muted: #A3A7B3; --accent: #8F84FF; --on-accent: #111216;
-  --pos: #4FD1A0; --neg: #FF7A90; color-scheme: dark; } }
-:root[data-mode="dunkel"] {
-  --bg: #0B0B0E; --surface: #17181D; --surface-2: #23242B; --line: #2A2B33;
-  --ink: #F2F3F5; --muted: #A3A7B3; --accent: #8F84FF; --on-accent: #111216;
-  --pos: #4FD1A0; --neg: #FF7A90; color-scheme: dark; }
+/* Hell: nach System, außer in „Mehr“ ist etwas anderes gewählt */
+@media (prefers-color-scheme: light) { :root:not([data-mode="dunkel"]) {
+  --bg: #f3f2ee; --surface: #ffffff; --surface-2: #ebeae5; --line: #dedcd5;
+  --ink: #1d2029; --muted: #5e6371; --faint: #8b909c; --accent: #3559c7; --on-accent: #ffffff;
+  --jp: #b65a2c; --tw: #227a5a; --ok: #2f8a55; --warn: #9a700f; --bad: #c2473b; color-scheme: light; } }
+:root[data-mode="hell"] {
+  --bg: #f3f2ee; --surface: #ffffff; --surface-2: #ebeae5; --line: #dedcd5;
+  --ink: #1d2029; --muted: #5e6371; --faint: #8b909c; --accent: #3559c7; --on-accent: #ffffff;
+  --jp: #b65a2c; --tw: #227a5a; --ok: #2f8a55; --warn: #9a700f; --bad: #c2473b; color-scheme: light; }

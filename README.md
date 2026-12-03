@@ -1,38 +1,9 @@
-# App-Vorlage
+# Tabi
 
-Startpunkt für eigene Apps: **eine Oberfläche** für Browser, iPhone (PWA), Windows und Mac, mit **verschlüsseltem Abgleich** zwischen den Geräten. Kostenlos, ohne App Store. Entstanden aus der Finanz-App Obol.
+Reise-App (PWA) für Japan & Taiwan: Tagesplan mit Tausch-Logik, Aktivitäten-Katalog, Budget, Ausgaben und Abrechnung zwischen zwei Personen. Gebaut aus der App-Vorlage, nur fürs Handy (ohne Desktop-Teil).
 
-## Was schon fertig drin ist
-
-| Baustein | Wo | Muss man anfassen? |
-|---|---|---|
-| Speichern auf dem Gerät, Backup | `app/app.js` | nein |
-| Abgleich zwischen Geräten (Ende-zu-Ende verschlüsselt) | `app/sync.js`, `functions/api/sync/[id].js` | nein |
-| iPhone-Ansicht mit Tab-Leiste, Notch-sicher | `app/app.css` | selten |
-| Hell/Dunkel, Farben, Abstände, Schriften | `app/tokens.css` | Farben ggf. |
-| Name, ID, Server-Adresse, Version | `app.config.json` | **ja, einmal** |
-| Icon | `app/icon.svg` → `node tools/icons.cjs` | **ja, einmal** |
-| Windows- und Mac-App | `src-tauri/`, `.github/workflows/apps-build.yml` | nein |
-| Prüfung und Klick-Test | `test/check.cjs`, `test/klicktest.cjs` | nein |
-| **Die eigentliche Idee** | `viewStart()` usw. in `app/app.js` | **ja – hier entsteht die App** |
-
-Die Beispiel-Funktion „Einträge“ (Text, Betrag, Datum) ist nur Platzhalter und wird durch die eigene Idee ersetzt.
-
-## Befehle
-
-| Befehl | Wofür |
-|---|---|
-| `node build.cjs` | App nach `web/` bauen (ohne Beispieldaten) |
-| `node build.cjs --demo` | lokal mit ausgedachten Beispieldaten |
-| `node tools/server.mjs` | Testserver auf http://localhost:8788 inkl. Abgleich |
-| `node test/check.cjs` | Prüfung: keine Beispiel-/Privatdaten im Build, keine Syntaxfehler, Abgleich-Server ok |
-| `node test/klicktest.cjs` | Klick-Test: Computer trägt ein → iPhone bekommt es per Abgleich |
-| `node tools/icons.cjs` | alle Icons aus `app/icon.svg` erzeugen |
-
-Einrichtung bei Cloudflare und auf den Geräten: siehe [ANLEITUNG.md](ANLEITUNG.md).
-
-## Regeln
-
-- **Echte Daten nie ins Repo.** Nur auf den Geräten oder in `daten/` (wird ignoriert). Private Begriffe in `daten/verboten.txt` eintragen, `test/check.cjs` schlägt dann Alarm, falls sie im Build landen.
-- **Gestaltung nur über `app/tokens.css`.** Keine festen Farben oder Pixelwerte in neuen Regeln, kein `!important`.
-- Das Repo bleibt **privat**.
+- **Keine Reisedaten im Code.** Plan, Hotels, Flüge und To-dos stehen in einer privaten Reisedatei (`daten/reise.json`, nie im Repo). Sie wird einmal in der App geladen und dann verschlüsselt zwischen den Geräten abgeglichen.
+- Öffentlich im Code: nur der Aktivitäten-Katalog (`app/katalog.js`).
+- Gleichzeitige Änderungen auf zwei Handys werden zusammengeführt (jede Änderung hat einen Zeitstempel).
+- Prüfen: `node test/check.cjs` und `node test/klicktest.cjs` (ausgedachte Testreise in `test/reise-test.json`).
+- Veröffentlichen: siehe `ANLEITUNG.md` Abschnitt 2.

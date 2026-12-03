@@ -20,10 +20,12 @@ const svg = "data:image/svg+xml;base64," + fs.readFileSync(path.join(root, "app/
   await shot(192, path.join(root, "icons/icon-192.png"));
   await shot(512, path.join(root, "icons/icon-512.png"));
   await shot(512, path.join(root, "icons/icon-maskable-512.png"), { scale: 0.8 });
-  const desk = path.join(root, "src-tauri/icon-quelle.png");
-  await shot(1024, desk, { scale: 0.805, rounded: true, transparent: true });   // Mac-typisch: abgerundet mit Rand
-  await b.close();
-  execSync(`npx --no-install tauri icon "${desk}"`, { cwd: root, stdio: "inherit" });
-  fs.rmSync(desk);
+  if (fs.existsSync(path.join(root, "src-tauri"))) {   // Desktop-Teil nur, wenn vorhanden (Tabi ist nur fürs Handy)
+    const desk = path.join(root, "src-tauri/icon-quelle.png");
+    await shot(1024, desk, { scale: 0.805, rounded: true, transparent: true });
+    await b.close();
+    execSync(`npx --no-install tauri icon "${desk}"`, { cwd: root, stdio: "inherit" });
+    fs.rmSync(desk);
+  } else await b.close();
   console.log("Icons fertig.");
 })();

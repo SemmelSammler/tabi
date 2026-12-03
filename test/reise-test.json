@@ -1,0 +1,315 @@
+{
+"typ": "tabi-reise",
+"version": 1,
+"name": "Testreise",
+"personen": {
+"J": "Alex",
+"L": "Sam"
+},
+"start": "2030-12-17",
+"ende": "2030-12-20",
+"plan": [
+{
+"d": "2030-12-18",
+"z": "08:00",
+"t": "Frühstück",
+"k": "Verpflegung",
+"e": 5.16,
+"l": "900 ¥",
+"n": "Café-Frühstück",
+"s": false,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-18",
+"z": "12:30",
+"t": "Mittagessen",
+"k": "Verpflegung",
+"e": 8.6,
+"l": "1.500 ¥",
+"n": "Mittags-Set (Teishoku)",
+"s": false,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-18",
+"z": "19:00",
+"t": "Abendessen",
+"k": "Verpflegung",
+"e": 22.94,
+"l": "4.000 ¥",
+"n": "Izakaya mit Getränken",
+"s": false,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-18",
+"z": "–",
+"t": "Snacks, Kaffee, Getränke",
+"k": "Verpflegung",
+"e": 4.59,
+"l": "800 ¥",
+"n": "Automaten, Kaffee, Süßes",
+"s": true,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-18",
+"z": "11:00",
+"t": "Shinjuku Gyoen (Garten)",
+"k": "Aktivitäten",
+"e": 2.87,
+"l": "500 ¥",
+"n": "Eintritt ca. 500 ¥",
+"s": true,
+"o": "Tokio",
+"r": "Japan",
+"a": "tk-gyoen"
+},
+{
+"d": "2030-12-18",
+"z": "15:00",
+"t": "Aussicht Rathaus Tokio (Tochō)",
+"k": "Aktivitäten",
+"e": 0.0,
+"l": "gratis",
+"n": "gratis",
+"s": false,
+"o": "Tokio",
+"r": "Japan",
+"a": "tk-tocho"
+},
+{
+"d": "2030-12-18",
+"z": "16:00",
+"t": "Pause im Hotel (Jetlag)",
+"k": "Aktivitäten",
+"e": 0.0,
+"l": "gratis",
+"n": "gratis",
+"s": false,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-18",
+"z": "18:30",
+"t": "Omoide Yokocho & Kabukichō bummeln",
+"k": "Aktivitäten",
+"e": 0.0,
+"l": "gratis",
+"n": "",
+"s": false,
+"o": "Tokio",
+"r": "Japan",
+"a": "tk-omoide"
+},
+{
+"d": "2030-12-18",
+"z": "–",
+"t": "Nahverkehr",
+"k": "Transport",
+"e": 3.44,
+"l": "600 ¥",
+"n": "",
+"s": true,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-18",
+"z": "21:00",
+"t": "Golden Gai: ein, zwei Drinks in Mini-Bars",
+"k": "Aktivitäten",
+"e": 14.33,
+"l": "2.500 ¥",
+"n": "Cover Charge + Getränke",
+"s": true,
+"o": "Tokio",
+"r": "Japan",
+"a": "tk-golden"
+},
+{
+"d": "2030-12-19",
+"z": "08:30",
+"t": "Tokyo Subway Ticket 72 h (19.–21.12.)",
+"k": "Transport",
+"e": 11.47,
+"l": "2.000 ¥",
+"n": "U-Bahn Metro + Toei",
+"s": false,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-19",
+"z": "–",
+"t": "JR-Fahrten außerhalb des Passes",
+"k": "Transport",
+"e": 2.29,
+"l": "400 ¥",
+"n": "",
+"s": true,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-19",
+"z": "08:00",
+"t": "Frühstück",
+"k": "Verpflegung",
+"e": 5.16,
+"l": "900 ¥",
+"n": "Café-Frühstück",
+"s": false,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-19",
+"z": "12:30",
+"t": "Mittagessen",
+"k": "Verpflegung",
+"e": 10.32,
+"l": "1.800 ¥",
+"n": "Mittags-Set (Teishoku)",
+"s": false,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-19",
+"z": "19:00",
+"t": "Abendessen",
+"k": "Verpflegung",
+"e": 22.94,
+"l": "4.000 ¥",
+"n": "Izakaya mit Getränken",
+"s": false,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-19",
+"z": "–",
+"t": "Snacks, Kaffee, Getränke",
+"k": "Verpflegung",
+"e": 4.59,
+"l": "800 ¥",
+"n": "Automaten, Kaffee, Süßes",
+"s": true,
+"o": "Tokio",
+"r": "Japan"
+},
+{
+"d": "2030-12-19",
+"z": "09:00",
+"t": "Asakusa: Sensō-ji & Nakamise",
+"k": "Aktivitäten",
+"e": 4.59,
+"l": "800 ¥",
+"n": "Tempel gratis, Snacks an den Ständen",
+"s": true,
+"o": "Tokio",
+"r": "Japan",
+"a": "tk-senso"
+},
+{
+"d": "2030-12-19",
+"z": "11:00",
+"t": "Tokyo Skytree (350 m)",
+"k": "Aktivitäten",
+"e": 13.19,
+"l": "2.300 ¥",
+"n": "ab 1.800 ¥, Wochenende eher mehr",
+"s": false,
+"o": "Tokio",
+"r": "Japan",
+"a": "tk-skytree"
+},
+{
+"d": "2030-12-19",
+"z": "14:30",
+"t": "Ueno-Park & Ameyoko-Markt",
+"k": "Aktivitäten",
+"e": 0.0,
+"l": "gratis",
+"n": "gratis",
+"s": false,
+"o": "Tokio",
+"r": "Japan",
+"a": "tk-ueno"
+},
+{
+"d": "2030-12-19",
+"z": "17:00",
+"t": "Akihabara: Arcades, Gachapon",
+"k": "Aktivitäten",
+"e": 17.2,
+"l": "3.000 ¥",
+"n": "",
+"s": true,
+"o": "Tokio",
+"r": "Japan",
+"a": "tk-akiba"
+}
+],
+"posten": [
+{
+"id": "X1",
+"r": "Japan",
+"k": "Unterkünfte",
+"t": "Hotel Beispiel",
+"st": "bezahlt",
+"e": 200,
+"a": ""
+},
+{
+"id": "X2",
+"r": "Japan",
+"k": "Sonstiges",
+"t": "Souvenirs",
+"st": "Schätzung",
+"e": 50,
+"a": ""
+}
+],
+"hotels": [
+{
+"n": "Hotel Beispiel",
+"o": "Tokio",
+"von": "2030-12-17",
+"bis": "2030-12-20",
+"p": 400,
+"st": "bezahlt",
+"info": "Ausgedachtes Testhotel."
+}
+],
+"flights": [
+{
+"t": "XX 100",
+"von": "Musterstadt",
+"nach": "Tokio",
+"ab": "2030-12-17 10:00",
+"an": "18.12. 08:00",
+"info": "Testflug"
+}
+],
+"todos": [
+{
+"id": "t1",
+"t": "Reisepass prüfen",
+"due": "2030-12-01"
+},
+{
+"id": "t2",
+"t": "eSIM kaufen",
+"due": "2030-12-10",
+"sub": "Testaufgabe"
+}
+]
+}

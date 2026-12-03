@@ -1,28 +1,69 @@
 // Klick-Test wie ein Mensch: node test/klicktest.cjs
-// Startet den Testserver, öffnet die App als „Computer“ und als „iPhone“, trägt etwas ein, richtet den Abgleich ein
-// und prüft, dass der Eintrag auf dem anderen Gerät ankommt. Screenshots landen in test/bilder/.
+// Startet den Testserver, öffnet die App als „Computer“ und als „iPhone“, lädt eine ausgedachte Testreise,
+// trägt Ausgaben ein, tauscht eine Aktivität, richtet den Abgleich ein und prüft:
+// 1. Alles kommt auf dem anderen Gerät an. 2. Gleichzeitige Einträge auf beiden Geräten gehen nicht verloren.
+// Screenshots landen in test/bilder/.
 const { chromium, devices } = require("playwright"), { spawn, execSync } = require("child_process"), path = require("path"), fs = require("fs");
 const root = path.join(__dirname, ".."), port = 8799, url = "http://localhost:" + port + "/";
+const reise = path.join(__dirname, "reise-test.json");
 (async () => {
   execSync("node build.cjs", { cwd: root, stdio: "pipe" });
   const srv = spawn("node", ["tools/server.mjs", String(port)], { cwd: root, stdio: "pipe" });
   await new Promise((r) => srv.stdout.once("data", r));
   const out = path.join(__dirname, "bilder"); fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch(), fehler = [];
+  const ok = (c, t) => { console.log((c ? "✓ " : "✗ ") + t); if (!c) fehler.push(t); };
+  async function ausgabe(p, betrag, payer, fuer, text) {
+    await p.click("#fab"); await p.fill("#eBetrag", String(betrag));
+    if (payer) await p.click(`.sheet [data-payer="${payer}"]`);
+    if (fuer) await p.click(`.sheet [data-fuer="${fuer}"]`);
+    await p.fill("#eNotiz", text); await p.click('#expForm button[type="submit"]');
+  }
   try {
     const pc = await (await b.newContext({ viewport: { width: 1200, height: 800 } })).newPage();
     const ph = await (await b.newContext({ ...devices["iPhone 13"], colorScheme: "dark" })).newPage();
     for (const p of [pc, ph]) p.on("pageerror", (e) => fehler.push(e.message));
-    await pc.goto(url); await pc.click('button:text-is("Loslegen")');
-    await pc.click('button:text-is("Neu eintragen")'); await pc.fill("#f-text", "Test-Eintrag"); await pc.fill("#f-betrag", "-12,50"); await pc.click('button:text-is("Speichern")');
-    await pc.click(".nav >> text=Mehr"); await pc.click('button:text-is("Neu einrichten")');
+
+    // Computer: Reise laden, Testdatum, Ausgabe, Tausch, Abgleich einrichten
+    await pc.goto(url);
+    const [fc] = await Promise.all([pc.waitForEvent("filechooser"), pc.click('button:text-is("Reisedatei laden")')]);
+    await fc.setFiles(reise);
+    await pc.waitForSelector("text=Testreise");
+    await pc.click('[data-tab="mehr"]'); await pc.fill("#simDate", "2030-12-18"); await pc.dispatchEvent("#simDate", "change");
+    await pc.click('[data-tab="heute"]');
+    await ausgabe(pc, 12000, "J", "beide", "Ramen");
+    await pc.click('main [data-row*="Rathaus"]'); await pc.click(".sheet [data-swap]"); await pc.click('.sheet [data-reason="regen"]');
+    await pc.click(".sheet [data-pick]");
+    ok(await pc.locator("main .li-main .s", { hasText: "statt Aussicht Rathaus" }).count() === 1, "Aktivität getauscht");
+    await pc.click('[data-tab="mehr"]'); await pc.click('button:text-is("Neu einrichten")');
     const key = (await pc.locator(".key").innerText()).trim();
-    await pc.waitForTimeout(3500);   // Abgleich läuft 3 s nach der letzten Änderung
+    await pc.waitForTimeout(3500);
+
+    // iPhone: verbinden → alles da
+    await ph.goto(url); await ph.click('button:text-is("Mit Schlüssel verbinden")'); await ph.fill("#f-key", key.toLowerCase()); await ph.click('#kOk');
+    await ph.waitForSelector("text=Testreise", { timeout: 8000 });
+    await ph.click('[data-tab="geld"]'); await ph.click('[data-geld="ausgaben"]');
+    ok(await ph.locator("text=Ramen").count() > 0, "Ausgabe vom Computer ist auf dem iPhone");
+    await ph.click('[data-tab="plan"]');
+    ok(await ph.locator("text=geändert").count() > 0, "Tausch vom Computer ist auf dem iPhone");
+
+    // Gleichzeitig: beide tragen etwas ein, bevor abgeglichen wird
+    await ph.click('[data-tab="geld"]'); await ausgabe(ph, 3000, "L", "L", "Souvenir");
+    await pc.click('[data-tab="geld"]'); await pc.click('[data-geld="ausgaben"]'); await ausgabe(pc, 4000, "G", "J", "Taxi");
+    await pc.waitForTimeout(3800); await ph.waitForTimeout(3800);
+    for (const p of [pc, ph]) { await p.click('[data-tab="mehr"]'); await p.click('button:text-is("Jetzt abgleichen")'); await p.waitForTimeout(1500); }
+    await pc.click('button:text-is("Jetzt abgleichen")'); await pc.waitForTimeout(1500);
+    for (const [p, n] of [[pc, "Computer"], [ph, "iPhone"]]) {
+      await p.click('[data-tab="geld"]'); await p.click('[data-geld="ausgaben"]');
+      ok(await p.locator("text=Souvenir").count() > 0 && await p.locator("text=Taxi").count() > 0, n + ": beide gleichzeitigen Einträge vorhanden");
+    }
+    await ph.click('[data-geld="abrechnung"]');
+    const stand = await ph.locator(".hero .big").innerText();
+    ok(stand.replace(/\s/g, "") === "22,94€", "Abrechnung stimmt (" + stand + ")");
+    await ph.screenshot({ path: path.join(out, "iphone-abrechnung.png") });
+    await ph.click('[data-tab="akt"]'); await ph.screenshot({ path: path.join(out, "iphone-aktivitaeten.png") });
+    await ph.click('[data-tab="heute"]'); await ph.screenshot({ path: path.join(out, "iphone-heute.png") });
     await pc.screenshot({ path: path.join(out, "computer.png") });
-    await ph.goto(url); await ph.click('button:text-is("Mit Schlüssel verbinden")'); await ph.fill("#f-key", key.toLowerCase()); await ph.click('button:text-is("Verbinden")');
-    await ph.waitForSelector("text=Test-Eintrag", { timeout: 8000 });
-    await ph.screenshot({ path: path.join(out, "iphone.png") });
-    console.log("✓ Eintrag vom Computer ist auf dem iPhone angekommen");
   } catch (e) { fehler.push(e.message); }
   await b.close(); srv.kill();
   console.log(fehler.length ? "✗ " + fehler.join("\n✗ ") : "✓ keine Fehler. Bilder: test/bilder/");
