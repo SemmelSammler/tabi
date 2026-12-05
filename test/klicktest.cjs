@@ -47,7 +47,7 @@ const reise = path.join(__dirname, "reise-test.json");
 
     // iPhone: verbinden → alles da
     await ph.goto(url); await ph.click('button:text-is("Mit Schlüssel verbinden")'); await ph.fill("#f-key", key.toLowerCase()); await ph.click('#kOk');
-    await ph.waitForSelector("text=Testreise", { timeout: 8000 });
+    await ph.waitForSelector("text=bis zum Abflug", { timeout: 8000 });
     await ph.click('[data-tab="geld"]'); await ph.click('[data-geld="ausgaben"]');
     ok(await ph.locator("text=Ramen").count() > 0, "Ausgabe vom Computer ist auf dem iPhone");
     await ph.click('[data-tab="plan"]');
