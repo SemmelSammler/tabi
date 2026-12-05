@@ -235,19 +235,20 @@
     var list = [], T = state.todos;
     (R() ? R().todos : []).forEach(function (t) {
       var o = T[t.id] || {}; if (o.del) return;
-      list.push({ id: t.id, t: o.t != null ? o.t : t.t, sub: o.sub != null ? o.sub : t.sub || "", due: o.due || t.due, done: "v" in o ? !!o.v : !!t.doneDefault });
+      list.push({ id: t.id, t: o.t != null ? o.t : t.t, sub: o.sub != null ? o.sub : t.sub || "", due: o.due || t.due, done: "v" in o ? !!o.v : !!t.doneDefault, wer: o.wer || t.wer || "" });
     });
-    Object.keys(T).forEach(function (id) { var o = T[id]; if (o.neu && !o.del) list.push({ id: id, t: o.t, sub: o.sub || "", due: o.due, done: !!o.v }); });
+    Object.keys(T).forEach(function (id) { var o = T[id]; if (o.neu && !o.del) list.push({ id: id, t: o.t, sub: o.sub || "", due: o.due, done: !!o.v, wer: o.wer || "" }); });
     return list;
   }
-  function openTodos() { return todoList().filter(function (x) { return !x.done; }).sort(function (a, b) { return (a.due || "9").localeCompare(b.due || "9"); }); }
+  function fuerMich(t, wer) { return !wer || !t.wer || t.wer === wer; }   // ohne Zuordnung = für alle
+  function openTodos(wer) { return todoList().filter(function (x) { return !x.done && fuerMich(x, wer); }).sort(function (a, b) { return (a.due || "9").localeCompare(b.due || "9"); }); }
   function setTodo(id, patch) { state.todos[id] = Object.assign({}, state.todos[id] || {}, patch, { u: now() }); }
   var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function todoLi(t) {
     var n = t.due ? daysBetween(today(), t.due) : 99;
     var cls = t.done ? "" : n < 0 ? "bad" : n <= 3 ? "warn" : "";
     return li({ lead: '<button class="check" data-tcheck="' + esc(t.id) + '" aria-pressed="' + t.done + '" aria-label="Erledigt: ' + esc(t.t) + '">' + CHECK + "</button>",
-      t: esc(t.t), s: esc(t.sub || ""), v: t.due ? '<span class="pill ' + cls + '">' + dShort(t.due) + "</span>" : "", cls: "tight" + (t.done ? " off" : ""), attrs: 'data-tedit="' + esc(t.id) + '"' });
+      t: esc(t.t), s: esc(t.sub || ""), v: t.due ? '<span class="pill ' + cls + '">' + dShort(t.due) + "</span>" : "", vs: t.wer ? '<span class="who who-' + t.wer + '">' + esc(people()[t.wer]) + "</span>" : "", cls: "tight" + (t.done ? " off" : ""), attrs: 'data-tedit="' + esc(t.id) + '"' });
   }
   function rowLi(r, hi) {
     var sw = isAct(r);
@@ -272,9 +273,9 @@
     var t = today(), b = budget(), days = getDays(), start = R().start, ende = R().ende;
     if (t < start) {
       var n = daysBetween(t, start), weeks = Math.max(1, n / 7);
-      var offen = openTodos();
+      var offen = openTodos(ui.ich);
       return '<section class="view"><div class="card hero"><span class="label">Noch ' + n + " " + (n === 1 ? "Tag" : "Tage") + ' bis zum Abflug</span><span class="big">' + fmtE(b.offen) + '</span><span class="sub">pro Person noch zu zahlen, ' + (state.puffer ? "inkl. " + state.puffer + " % Puffer" : "ohne Puffer") + (n >= 28 ? " · " + fmtE(b.offen / weeks) + " pro Woche" : "") + "</span></div>" +
-        card("Als Nächstes", offen.length + " offen", '<div class="list">' + (offen.slice(0, 5).map(todoLi).join("") || '<div class="empty">Alles erledigt.</div>') + "</div>" + '<button class="btn ghost" data-go="mehr">' + (offen.length > 5 ? "Alle " + offen.length + " To-dos" : "Alle To-dos") + "</button>") +
+        card(ui.ich ? "Als Nächstes für " + esc(people()[ui.ich]) : "Als Nächstes", offen.length + " offen", '<div class="list">' + (offen.slice(0, 5).map(todoLi).join("") || '<div class="empty">Alles erledigt.</div>') + "</div>" + '<button class="btn ghost" data-go="mehr">' + (offen.length > 5 ? "Alle " + offen.length + " To-dos" : "Alle To-dos") + "</button>") +
         (days[0] ? card("Erster Tag", dLabel(days[0].d), dayList(days[0])) : "") + "</section>";
     }
     if (t > ende) return '<section class="view"><div class="card hero"><span class="label">Reise vorbei</span><span class="big">' + fmtE(sum(spending(), unser) / 2) + '</span><span class="sub">pro Person unterwegs ausgegeben</span></div></section>';
@@ -383,15 +384,15 @@
   function viewMehr() {
     var t = today(), mode = ui.mode || "system", r = R(), parts = [];
     if (r) {
-      var all = todoList(), sorted = all.slice().sort(function (a, b) { return (a.done - b.done) || (a.due || "9").localeCompare(b.due || "9"); });
-      parts.push(card("To-dos", all.filter(function (x) { return !x.done; }).length + " offen", '<div class="list">' + (sorted.map(todoLi).join("") || '<div class="empty">Keine To-dos.</div>') + '</div><button class="btn ghost" data-tedit="neu">Neues To-do</button>'));
+      var P = people(), tf = ui.tf || "", all = todoList().filter(function (x) { return fuerMich(x, tf); }), sorted = all.slice().sort(function (a, b) { return (a.done - b.done) || (a.due || "9").localeCompare(b.due || "9"); });
+      parts.push(card("To-dos", all.filter(function (x) { return !x.done; }).length + " offen", seg("tf", [["", "Alle"], ["J", esc(P.J)], ["L", esc(P.L)]].concat(hasGast() ? [["P", esc(P.P)]] : []), tf) + '<div class="list">' + (sorted.map(todoLi).join("") || '<div class="empty">Keine To-dos.</div>') + '</div><button class="btn ghost" data-tedit="neu">Neues To-do</button>'));
       parts.push(card("Flüge", "", '<div class="list">' + r.flights.map(function (f) { var d = f.ab.slice(0, 10); return li({ lead: "<b>" + dObj(d).getDate() + "</b>" + WD[dObj(d).getDay()], t: esc(f.von) + " → " + esc(f.nach), s: esc(f.ab.slice(11) + " → " + f.an + " · " + f.info), v: esc(f.t) }); }).join("") + "</div>"));
       parts.push(card("Hotels", "", '<div class="list">' + r.hotels.map(function (h) { var live = t >= h.von && t < h.bis; return li({ t: esc(h.n) + (live ? ' <span class="accent">· jetzt</span>' : ""), s: esc(h.o + " · " + dShort(h.von) + "–" + dShort(h.bis) + " · " + daysBetween(h.von, h.bis) + " Nächte · " + fmtE(h.p) + " zu zweit") + "<br>" + esc(h.info), v: '<span class="pill ' + (h.st === "bezahlt" ? "ok" : "") + '">' + esc(h.st) + "</span>" }); }).join("") + "</div>"));
       parts.push(card("Wechselkurse", "", '<div class="btn-row"><label class="field"><span>1 € in Yen</span><input id="kJpy" type="text" inputmode="decimal" value="' + String(state.kurse.jpy).replace(".", ",") + '"></label><label class="field"><span>1 € in NT$</span><input id="kTwd" type="text" inputmode="decimal" value="' + String(state.kurse.twd).replace(".", ",") + '"></label></div><p class="hint">Gilt für Ausgaben, Aktivitätspreise und die Abrechnung.</p>'));
     }
     if (r) parts.push(card("Mitreisende", "", '<label class="field"><span>Dritte Person (für Ausgaben „für alle drei“)</span><input id="gastName" type="text" maxlength="30" autocomplete="off" placeholder="Name, z. B. eine Freundin" value="' + esc(state.gast.name) + '"></label><p class="hint">Leer lassen, wenn ihr zu zweit seid. Ihr Anteil wird aus eurem Budget pro Person herausgerechnet.</p>'));
     parts.push(syncCard());
-    parts.push(card("Darstellung", "", seg("mode", [["system", "System"], ["hell", "Hell"], ["dunkel", "Dunkel"]], mode)));
+    parts.push(card("Darstellung", "", seg("mode", [["system", "System"], ["hell", "Hell"], ["dunkel", "Dunkel"]], mode) + (r ? '<div class="field"><span>Wem gehört dieses Handy? (für „Als Nächstes“)</span>' + seg("ich", [["", "Egal"], ["J", esc(people().J)], ["L", esc(people().L)]], ui.ich || "") + "</div>" : "")));
     parts.push(card("Daten", "", '<p class="hint">Ein Backup ist eine Datei mit allem (Ausgaben, Änderungen, To-dos). Die Reisedatei lädst du nur neu, wenn es eine neue Version gibt.</p>' +
       '<div class="btn-row"><button class="btn ghost" data-act="backupSpeichern">Backup speichern</button><button class="btn ghost" data-act="backupLaden">Backup laden</button></div>' +
       '<button class="btn ghost" data-act="reiseLaden">Reisedatei laden</button>' + (r ? '<button class="btn ghost" data-act="resetPlan">Plan-Änderungen zurücksetzen</button>' : "") +
@@ -547,18 +548,20 @@
 
   function openTodo(id) {
     var t = id === "neu" ? null : todoList().find(function (x) { return x.id === id; });
-    var st = { done: t ? t.done : false };
+    var st = { done: t ? t.done : false, wer: t ? t.wer : "" }, P = people();
     openSheet(t ? "To-do bearbeiten" : "Neues To-do", '<label class="field"><span>Aufgabe</span><input id="tTitel" type="text" maxlength="80" value="' + esc(t ? t.t : "") + '" placeholder="z. B. Bargeld wechseln"></label>' +
       '<label class="field"><span>Notiz</span><input id="tNotiz" type="text" maxlength="120" value="' + esc(t ? t.sub : "") + '" placeholder="optional"></label>' +
       '<label class="field"><span>Fällig am</span><input id="tDue" type="date" value="' + (t ? t.due || "" : today()) + '"></label>' +
+      '<div class="field"><span>Wer kümmert sich?</span><div class="chips">' + [["", "Alle"], ["J", esc(P.J)], ["L", esc(P.L)]].concat(hasGast() ? [["P", esc(P.P)]] : []).map(function (o) { return '<button type="button" class="chip" data-twer="' + o[0] + '" aria-pressed="' + (o[0] === st.wer) + '">' + o[1] + "</button>"; }).join("") + "</div></div>" +
       '<div class="field"><span>Status</span>' + seg("tdone", [["0", "Offen"], ["1", "Erledigt"]], st.done ? "1" : "0") + "</div>" +
       '<button class="btn" id="tOk">' + (t ? "Speichern" : "Hinzufügen") + "</button>" + (t ? '<button class="btn ghost" id="eDel">Löschen</button>' : ""), function (root) {
       root.querySelectorAll("[data-tdone]").forEach(function (b) { b.onclick = function () { st.done = b.dataset.tdone === "1"; root.querySelectorAll("[data-tdone]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
+      root.querySelectorAll("[data-twer]").forEach(function (b) { b.onclick = function () { st.wer = b.dataset.twer; root.querySelectorAll("[data-twer]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
       if (!t) setTimeout(function () { root.querySelector("#tTitel").focus(); }, 50);
       root.querySelector("#tOk").onclick = function () {
         var titel = root.querySelector("#tTitel").value.trim();
         if (!titel) { root.querySelector("#tTitel").focus(); return toast("Bitte eine Aufgabe eintragen."); }
-        var patch = { t: titel, sub: root.querySelector("#tNotiz").value.trim(), due: root.querySelector("#tDue").value || "", v: st.done };
+        var patch = { t: titel, sub: root.querySelector("#tNotiz").value.trim(), due: root.querySelector("#tDue").value || "", v: st.done, wer: st.wer };
         if (t) setTodo(t.id, patch); else setTodo("c-" + uid(), Object.assign(patch, { neu: true }));
         save(); closeSheet(); render(true); toast(t ? "Gespeichert" : "To-do hinzugefügt");
       };
@@ -753,6 +756,8 @@
     if (k.aktgo) { var p = k.aktgo.split("|"); ui.akt = { city: p[0], f: p[1] }; ui.tab = "akt"; saveUi(); return render(); }
     if (k.puffer !== undefined) { state.puffer = Number(k.puffer); state.pufferU = now(); save(); return render(true); }
     if (k.mode) { ui.mode = k.mode; saveUi(); return render(true); }
+    if (k.tf !== undefined) { ui.tf = k.tf; saveUi(); return render(true); }
+    if (k.ich !== undefined) { ui.ich = k.ich; saveUi(); render(true); return toast(k.ich ? "Dieses Handy: " + people()[k.ich] : "Gespeichert"); }
     if (k.sim !== undefined) { ui.simDate = k.sim || null; ui.akt.city = null; saveUi(); render(true); return toast(ui.simDate ? "Testdatum gesetzt" : "Echtes Datum"); }
     var a = k.act;
     if (a === "ausgleich") return openSettle(null, +k.tr || 0);
@@ -775,7 +780,7 @@
     if (a === "keyCopy") { var key = syncCfg.key; return navigator.clipboard.writeText(key).then(function () { toast("Schlüssel kopiert"); }, function () { toast("Bitte den Schlüssel markieren und kopieren."); }); }
     if (a === "syncAus") { syncCfg = { server: syncCfg.server }; syncSaveCfg(); ui.zeigeKey = false; render(true); return toast("Abgleich auf diesem Gerät beendet."); }
   }
-  var SEL = "[data-tcheck],[data-tedit],[data-act],[data-day],[data-go],[data-puffer],[data-sim],[data-edit],[data-geld],[data-city],[data-af],[data-aktgo],[data-row],[data-akt],[data-addto],[data-mode],[data-swap],[data-move],[data-drop],[data-restore],[data-reason],[data-pick]";
+  var SEL = "[data-tf],[data-ich],[data-tcheck],[data-tedit],[data-act],[data-day],[data-go],[data-puffer],[data-sim],[data-edit],[data-geld],[data-city],[data-af],[data-aktgo],[data-row],[data-akt],[data-addto],[data-mode],[data-swap],[data-move],[data-drop],[data-restore],[data-reason],[data-pick]";
   mainEl.addEventListener("click", function (e) { var el = e.target.closest(SEL); if (el) act(el); });
   document.querySelector(".top").addEventListener("click", function (e) { var el = e.target.closest(SEL); if (el) act(el); });
   sheetRoot.addEventListener("click", function (e) { var el = e.target.closest(SEL); if (el && !el.closest("form") && !el.hasAttribute("data-pd") && !el.hasAttribute("data-pz")) act(el); });
