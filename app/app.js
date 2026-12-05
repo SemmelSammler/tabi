@@ -184,8 +184,15 @@
       function part(land) { return sum(po.filter(function (r) { return r.st !== "bezahlt" && r.r === land; })) + sum(pl.filter(function (r) { return r.r === land; })); }
       cats[c] = { paid: sum(po.filter(function (r) { return r.st === "bezahlt"; })), jp: part("Japan"), tw: part("Taiwan") };
     });
-    var offen = byLand.Japan.tot + byLand.Taiwan.tot;
-    return { paid: paid, offen: offen, gesamt: paid + offen, byLand: byLand, cats: cats, pufferSum: byLand.Japan.puffer + byLand.Taiwan.puffer, delta: sum(plan) - sum(R().plan) };
+    var offen = byLand.Japan.tot + byLand.Taiwan.tot, spent = sum(spending(), unser) / 2;
+    return { spent: spent, rest: offen - spent, paid: paid, offen: offen, gesamt: paid + offen, byLand: byLand, cats: cats, pufferSum: byLand.Japan.puffer + byLand.Taiwan.puffer, delta: sum(plan) - sum(R().plan) };
+  }
+  /* Reisebudget-Anzeige: was schon ausgegeben ist, von dem, was noch offen war (pro Person, inkl. Puffer) */
+  function budgetBlock(b) {
+    var pct = b.offen ? Math.min(100, b.spent / b.offen * 100) : 0;
+    return '<span class="big">' + fmtE(b.spent) + '<small> / ' + fmtE(b.offen) + "</small></span>" +
+      '<div class="bar"><i class="' + (b.spent > b.offen ? "over" : "") + '" style="width:' + pct + '%"></i></div>' +
+      '<span class="sub">' + (b.rest >= 0 ? "noch übrig " + fmtE(b.rest) : "über dem Budget: " + fmtE(-b.rest)) + " · " + (state.puffer ? "inkl. " + state.puffer + " % Puffer" : "ohne Puffer") + "</span>";
   }
   /* Abrechnung für bis zu drei Personen: J, L und ein Gast P. Gemeinschaftskonto G gehört J und L je zur Hälfte.
      „beide“ = J und L je 1/2, „alle“ = J, L, P je 1/3. Saldo = bezahlt − Anteil; daraus die wenigsten Überweisungen. */
@@ -256,7 +263,7 @@
     var note = r.orig ? "statt " + r.orig : [r.l !== "gratis" && r.l !== fmtE(r.e) ? r.l : "", r.n].filter(Boolean).join(" · ");
     var area = r.a && CAT[r.a] ? CAT[r.a].a : "";
     return li({ lead: r.z === "–" ? "&nbsp;" : esc(r.z === "tagsüber" ? "Tag" : r.z), t: cdot(r.k) + esc(r.t) + (sw ? ' <span class="accent" aria-hidden="true">⇄</span>' : ""),
-      s: esc([area, note].filter(Boolean).join(" · ")), v: r.e ? fmtE(r.e) : "gratis", vs: esc(r.k), tag: sw ? "button" : "div", attrs: sw ? 'data-row="' + esc(r.key) + '"' : "", cls: hi && r.key === hi ? "now" : "" });
+      s: esc([area, note].filter(Boolean).join(" · ")), v: r.e ? fmtE(r.e) : "gratis", tag: sw ? "button" : "div", attrs: sw ? 'data-row="' + esc(r.key) + '"' : "", cls: hi && r.key === hi ? "now" : "" });
   }
   function dayList(day, hi) { return '<div class="list">' + day.items.slice().sort(byTime).map(function (r) { return rowLi(r, hi); }).join("") + "</div>"; }
   function aktLi(c, pm, day) {
@@ -275,7 +282,7 @@
     if (t < start) {
       var n = daysBetween(t, start), weeks = Math.max(1, n / 7);
       var offen = openTodos(ui.ich);
-      return '<section class="view"><div class="card hero"><span class="label">Noch ' + n + " " + (n === 1 ? "Tag" : "Tage") + ' bis zum Abflug</span><span class="big">' + fmtE(b.offen) + '</span><span class="sub">pro Person noch zu zahlen, ' + (state.puffer ? "inkl. " + state.puffer + " % Puffer" : "ohne Puffer") + (n >= 28 ? " · " + fmtE(b.offen / weeks) + " pro Woche" : "") + "</span></div>" +
+      return '<section class="view"><div class="card hero"><span class="label">Noch ' + n + " " + (n === 1 ? "Tag" : "Tage") + ' bis zum Abflug · Reisebudget pro Person ausgegeben</span>' + budgetBlock(b) + "</div>" +
         card(ui.ich ? "Als Nächstes für " + esc(people()[ui.ich]) : "Als Nächstes", offen.length + " offen", '<div class="list">' + (offen.slice(0, 5).map(todoLi).join("") || '<div class="empty">Alles erledigt.</div>') + "</div>" + '<button class="btn ghost" data-go="mehr">' + (offen.length > 5 ? "Alle " + offen.length + " To-dos" : "Alle To-dos") + "</button>") +
         (days[0] ? card("Erster Tag", dLabel(days[0].d), dayList(days[0])) : "") + "</section>";
     }
@@ -286,6 +293,7 @@
     var w = wx(city, t), nx = day ? nextRow(day) : null, h = hotelOn(t), out = R().hotels.find(function (x) { return x.bis === t; });
     return '<section class="view"><div class="card hero"><div class="title-row"><span class="badge ' + landCls(city) + '">' + KANJI[city] + '</span><div><span class="label">Tag ' + (daysBetween(start, t) + 1) + " von " + (daysBetween(start, ende) + 1) + (w ? " · " + wxLine(w) : "") + "</span><h2>" + esc(day ? day.ort : "Unterwegs") + "</h2></div></div>" +
       (nx ? '<button class="li no-lead now" data-row="' + esc(nx.key) + '"' + (isAct(nx) ? "" : " disabled") + '><div class="li-main"><span class="s">Als Nächstes</span><span class="t">' + esc(nx.z + " · " + nx.t) + '</span></div><div class="li-trail"></div></button>' : "") +
+      '<div class="kv"><span>Reisebudget p. P.</span><b>' + fmtE(b.spent) + ' <span class="muted">von ' + fmtE(b.offen) + "</span></b></div>" +
       '<div class="kv"><span>Heute ausgegeben p. P.</span><b>' + fmtE2(ist) + ' <span class="muted">von ' + fmtE(planT) + '</span></b></div><div class="bar"><i class="' + (ist > planT ? "over" : "") + '" style="width:' + pct + '%"></i></div></div>' +
       (rainy(w) ? '<div class="card"><div class="card-h"><h2>Regen angesagt</h2><span>' + esc(wxLine(w)) + '</span></div><p class="hint">Tippe im Tagesplan auf eine Aktivität mit ⇄ → „Regen“, oder schau, was es drinnen gibt.</p><button class="btn ghost" data-aktgo="' + city + '|drinnen">Drinnen in ' + esc(city) + "</button></div>" : "") +
       (day ? card("Tagesplan", fmtE(day.kosten) + " p. P.", dayList(day, nx && nx.key) + '<button class="btn ghost" data-addto="' + day.d + '">Aktivität hinzufügen</button>') : "") +
@@ -302,7 +310,7 @@
       ds.forEach(function (d) {
         var hi = d.items.filter(isAct).sort(byTime).slice(0, 3).map(function (r) { return r.t.split(/[:(]/)[0].trim(); }).join(" · ");
         var w = wx(d.city, d.d);
-        html += li({ lead: "<b>" + dObj(d.d).getDate() + "</b>" + WD[dObj(d.d).getDay()], t: esc(d.ort), s: (w ? '<span class="' + (rainy(w) ? "warn" : "") + '">' + esc(wxShort(w)) + (rainy(w) ? " · Regen " + w.p + " %" : "") + "</span> · " : "") + esc(hi || "Reisetag"), v: fmtE(d.kosten), vs: d.mod ? '<span class="accent">geändert</span>' : "", tag: "button", attrs: 'data-day="' + d.d + '"', cls: d.d === t ? "now" : "" });
+        html += li({ lead: "<b>" + dObj(d.d).getDate() + "</b>" + WD[dObj(d.d).getDay()], t: esc(d.ort), s: (w ? '<span class="' + (rainy(w) ? "warn" : "") + '">' + esc(wxShort(w)) + (rainy(w) ? " · Regen " + w.p + " %" : "") + "</span> · " : "") + esc(hi || "Reisetag"), v: fmtE(d.kosten), vs: d.mod ? '<span class="accent">geändert</span>' : "", tag: "button", attrs: 'data-day="' + d.d + '"', cls: d.d === t ? "now" : d.d < t ? "past" : "" });
       });
       html += "</div></div>";
     });
@@ -329,7 +337,7 @@
     var city = aktCity(), q = ui.akt.q || "";
     return '<section class="view"><label class="field"><input id="aSuche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Suchen, z. B. Onsen, Tempel, Pokémon" value="' + esc(q) + '" aria-label="Aktivitäten suchen"></label>' +
       '<div class="chips scroll">' + CITIES.map(function (c) { return '<button class="chip" data-city="' + c + '" aria-pressed="' + (!q && c === city) + '">' + c + "</button>"; }).join("") + "</div>" +
-      seg("af", [["alle", "Alle"], ["drinnen", "Drinnen"], ["guenstig", "≤ 10 €"], ["frei", "Nicht geplant"]], ui.akt.f) +
+      seg("af", [["alle", "Alle"], ["drinnen", "Drinnen"], ["guenstig", "≤ 10 €"], ["frei", "Ungeplant"]], ui.akt.f) +
       '<div class="view" id="aktList">' + aktListHtml() + "</div></section>";
   }
   function viewGeld() {
@@ -339,12 +347,11 @@
   function viewBudget() {
     var b = budget(), n = Math.max(0, daysBetween(today(), R().start));
     var rows = Object.keys(b.cats).map(function (c) { var x = b.cats[c]; return "<tr><td>" + c + "</td><td>" + (x.paid ? fmtE(x.paid) : "–") + "</td><td>" + (x.jp ? fmtE(x.jp) : "–") + "</td><td>" + (x.tw ? fmtE(x.tw) : "–") + "</td></tr>"; }).join("");
-    return '<div class="card hero"><span class="label">Pro Person noch zu zahlen</span><span class="big">' + fmtE(b.offen) + '</span><span class="sub">' + (state.puffer ? "inkl. " + fmtE(b.pufferSum) + " Puffer" : "ohne Puffer") + (n >= 28 ? " · " + fmtE(b.offen / (n / 7)) + " pro Woche bis zum Abflug" : "") + "</span>" +
-      seg("puffer", [[0, "0 % Puffer"], [10, "10 % Puffer"], [15, "15 % Puffer"]].map(function (o) { return [String(o[0]), o[1]]; }), String(state.puffer)) +
-      '<div class="stats"><div class="stat"><b>' + fmtE(b.paid) + '</b><span>schon bezahlt</span></div><div class="stat"><b>' + fmtE(b.byLand.Japan.tot) + '</b><span>offen Japan</span></div><div class="stat"><b>' + fmtE(b.byLand.Taiwan.tot) + "</b><span>offen Taiwan</span></div></div>" +
+    return '<div class="card hero"><span class="label">Reisebudget pro Person · ausgegeben</span>' + budgetBlock(b) +
+      '<div class="stats"><div class="stat"><b>' + fmtE(b.paid) + '</b><span>vorab bezahlt</span></div><div class="stat"><b>' + fmtE(b.byLand.Japan.tot) + '</b><span>Budget Japan</span></div><div class="stat"><b>' + fmtE(b.byLand.Taiwan.tot) + "</b><span>Budget Taiwan</span></div></div>" +
       '<div class="kv"><span>Reise gesamt</span><b>' + fmtE(b.gesamt) + "</b></div>" +
       (Math.abs(b.delta) >= 1 ? '<div class="kv"><span>durch eure Plan-Änderungen</span><b class="' + (b.delta > 0 ? "" : "accent") + '">' + (b.delta > 0 ? "+" : "−") + fmtE(Math.abs(b.delta)) + "</b></div>" : "") + "</div>" +
-      card("Nach Kategorie", "", '<div class="scroll-x"><table class="t"><thead><tr><th>Kategorie</th><th>bezahlt</th><th>offen JP</th><th>offen TW</th></tr></thead><tbody>' + rows +
+      card("Nach Kategorie", "", seg("puffer", [["0", "Ohne Puffer"], ["10", "10 % Puffer"], ["15", "15 % Puffer"]], String(state.puffer)) + '<div class="scroll-x"><table class="t"><thead><tr><th>Kategorie</th><th>bezahlt</th><th>offen JP</th><th>offen TW</th></tr></thead><tbody>' + rows +
         "<tr><td>Puffer " + state.puffer + " %</td><td>–</td><td>" + fmtE(b.byLand.Japan.puffer) + "</td><td>" + fmtE(b.byLand.Taiwan.puffer) + "</td></tr>" +
         '<tr class="sum"><td>Summe</td><td>' + fmtE(b.paid) + "</td><td>" + fmtE(b.byLand.Japan.tot) + "</td><td>" + fmtE(b.byLand.Taiwan.tot) + "</td></tr></tbody></table></div>" +
         '<p class="hint">Puffer nur auf Schätzungen, nicht auf gebuchte Hotels. Kurs: 1 € = ' + fmtN(state.kurse.jpy) + " ¥ · " + String(state.kurse.twd).replace(".", ",") + " NT$.</p>");
@@ -389,11 +396,12 @@
       parts.push(card("To-dos", all.filter(function (x) { return !x.done; }).length + " offen", seg("tf", [["", "Alle"], ["J", esc(P.J)], ["L", esc(P.L)]].concat(hasGast() ? [["P", esc(P.P)]] : []), tf) + '<div class="list">' + (sorted.map(todoLi).join("") || '<div class="empty">Keine To-dos.</div>') + '</div><button class="btn ghost" data-tedit="neu">Neues To-do</button>'));
       parts.push(card("Flüge", "", '<div class="list">' + r.flights.map(function (f) { var d = f.ab.slice(0, 10); return li({ lead: "<b>" + dObj(d).getDate() + "</b>" + WD[dObj(d).getDay()], t: esc(f.von) + " → " + esc(f.nach), s: esc(f.ab.slice(11) + " → " + f.an + " · " + f.info), v: esc(f.t) }); }).join("") + "</div>"));
       parts.push(card("Hotels", "", '<div class="list">' + r.hotels.map(function (h) { var live = t >= h.von && t < h.bis; return li({ t: esc(h.n) + (live ? ' <span class="accent">· jetzt</span>' : ""), s: esc(h.o + " · " + dShort(h.von) + "–" + dShort(h.bis) + " · " + daysBetween(h.von, h.bis) + " Nächte · " + fmtE(h.p) + " zu zweit") + "<br>" + esc(h.info), v: '<span class="pill ' + (h.st === "bezahlt" ? "ok" : "") + '">' + esc(h.st) + "</span>" }); }).join("") + "</div>"));
-      parts.push(card("Wechselkurse", "", '<div class="btn-row"><label class="field"><span>1 € in Yen</span><input id="kJpy" type="text" inputmode="decimal" value="' + String(state.kurse.jpy).replace(".", ",") + '"></label><label class="field"><span>1 € in NT$</span><input id="kTwd" type="text" inputmode="decimal" value="' + String(state.kurse.twd).replace(".", ",") + '"></label></div><p class="hint">Gilt für Ausgaben, Aktivitätspreise und die Abrechnung.</p>'));
     }
+    parts.push('<div class="group">Einstellungen</div>');
     if (r) parts.push(card("Mitreisende", "", '<label class="field"><span>Dritte Person (für Ausgaben „für alle drei“)</span><input id="gastName" type="text" maxlength="30" autocomplete="off" placeholder="Name, z. B. eine Freundin" value="' + esc(state.gast.name) + '"></label><p class="hint">Leer lassen, wenn ihr zu zweit seid. Ihr Anteil wird aus eurem Budget pro Person herausgerechnet.</p>'));
-    parts.push(syncCard());
     parts.push(card("Darstellung", "", seg("mode", [["system", "System"], ["hell", "Hell"], ["dunkel", "Dunkel"]], mode) + (r ? '<div class="field"><span>Wem gehört dieses Handy? (für „Als Nächstes“)</span>' + seg("ich", [["", "Egal"], ["J", esc(people().J)], ["L", esc(people().L)]], ui.ich || "") + "</div>" : "")));
+    if (r) parts.push(card("Wechselkurse", "", '<div class="btn-row"><label class="field"><span>1 € in Yen</span><input id="kJpy" type="text" inputmode="decimal" value="' + String(state.kurse.jpy).replace(".", ",") + '"></label><label class="field"><span>1 € in NT$</span><input id="kTwd" type="text" inputmode="decimal" value="' + String(state.kurse.twd).replace(".", ",") + '"></label></div><p class="hint">Gilt für Ausgaben, Aktivitätspreise und die Abrechnung.</p>'));
+    parts.push(syncCard());
     parts.push(card("Daten", "", '<p class="hint">Ein Backup ist eine Datei mit allem (Ausgaben, Änderungen, To-dos). Die Reisedatei lädst du nur neu, wenn es eine neue Version gibt.</p>' +
       '<div class="btn-row"><button class="btn ghost" data-act="backupSpeichern">Backup speichern</button><button class="btn ghost" data-act="backupLaden">Backup laden</button></div>' +
       '<button class="btn ghost" data-act="reiseLaden">Reisedatei laden</button>' + (r ? '<button class="btn ghost" data-act="resetPlan">Plan-Änderungen zurücksetzen</button>' : "") +
@@ -593,7 +601,7 @@
     var a = id ? state.ausgaben.find(function (x) { return x.id === id; }) : null;
     if (a && a.typ === "ausgleich") return openSettle(a);
     var t = today(), dd = getDays().find(function (d) { return d.d === t; }), land = dd && dd.reise, P = people(), g = hasGast();
-    var st = { w: a ? a.w : land === "Taiwan" ? "TWD" : land === "Japan" ? "JPY" : "EUR", k: a ? a.k : "Verpflegung", payer: a ? a.payer : ui.lastPayer, fuer: a ? a.fuer : "beide" };
+    var st = { w: a ? a.w : land === "Taiwan" ? "TWD" : land === "Japan" ? "JPY" : ui.lastW || "JPY", k: a ? a.k : "Verpflegung", payer: a ? a.payer : ui.lastPayer, fuer: a ? a.fuer : "beide" };
     openSheet(a ? "Ausgabe ändern" : "Neue Ausgabe", '<form id="expForm" class="view" novalidate style="padding:0">' +
       '<div class="amount"><input id="eBetrag" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="' + (a ? String(a.b).replace(".", ",") : "") + '" aria-label="Betrag">' + seg("w", [["JPY", "¥"], ["TWD", "NT$"], ["EUR", "€"]], st.w) + "</div>" +
       '<div class="field"><span>Wer hat bezahlt?</span>' + seg("payer", [["J", esc(P.J)], ["L", esc(P.L)], ["G", "Gemeinsam"]].concat(g ? [["P", esc(P.P)]] : []), st.payer) + "</div>" +
@@ -604,7 +612,7 @@
       '<label class="field"><span>Datum</span><input id="eDatum" type="date" value="' + (a ? a.d : t) + '"></label>' +
       '<p class="hint" id="ePreview"></p><button class="btn" type="submit">' + (a ? "Speichern" : "Eintragen") + "</button>" + (a ? '<button class="btn ghost" type="button" id="eDel">Löschen</button>' : "") + "</form>", function (root) {
       var inp = root.querySelector("#eBetrag");
-      function prev() { var b = zahl(inp.value), out = root.querySelector("#ePreview"); if (!(b > 0)) { out.textContent = ""; return; } var v = b / rate(st.w); out.textContent = "= " + fmtE(v, 2) + previewDebt(v, st.payer, st.fuer, st.w); }
+      function prev() { var b = zahl(inp.value), out = root.querySelector("#ePreview"); if (!(b > 0)) { out.textContent = ""; return; } var v = b / rate(st.w); out.textContent = "= " + fmtE(v, 2) + previewDebt(v, st.payer, st.fuer, st.w) + (v > 1000 ? " · Stimmt die Währung?" : ""); }
       ["w", "payer", "fuer", "k"].forEach(function (name) {
         root.querySelectorAll("[data-" + name + "]").forEach(function (b) { b.onclick = function () { st[name] = b.dataset[name]; root.querySelectorAll("[data-" + name + "]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); prev(); }; });
       });
@@ -615,7 +623,7 @@
         var b = zahl(inp.value);
         if (!(b > 0)) { inp.focus(); root.querySelector("#ePreview").textContent = "Bitte einen Betrag eingeben."; return; }
         upsertAusgabe({ id: a ? a.id : uid(), b: b, w: st.w, k: st.k, payer: st.payer, fuer: st.fuer, n: root.querySelector("#eNotiz").value.trim(), d: root.querySelector("#eDatum").value || t, ts: a ? a.ts : new Date().toISOString(), u: now() });
-        ui.lastPayer = st.payer; save(); closeSheet(); render(true); toast(a ? "Gespeichert" : "Eingetragen");
+        ui.lastPayer = st.payer; ui.lastW = st.w; save(); closeSheet(); render(true); toast(a ? "Gespeichert" : "Eingetragen");
       };
       armDelete(root, a);
     });

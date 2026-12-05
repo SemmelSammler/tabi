@@ -16,7 +16,7 @@
   --t1: 12px; --t2: 14px; --t3: 16px; --t4: 20px; --t5: 32px;
   --sp1: 4px; --sp2: 8px; --sp3: 12px; --sp4: 16px; --sp5: 24px; --sp6: 32px;
   --r-ctl: 14px; --r-card: 20px;
-  --tabbar: 62px;            /* Höhe der Tab-Leiste ohne den iPhone-Rand unten */
+  --tabbar: 66px;            /* Höhe der Tab-Leiste ohne den iPhone-Rand unten */
   --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
   color-scheme: dark;
 }
