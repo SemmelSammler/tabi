@@ -49,6 +49,9 @@ fs.writeFileSync(path.join(out, "index.html"), html);
 fs.writeFileSync(path.join(out, "manifest.webmanifest"), JSON.stringify(manifest, null, 2));
 fs.writeFileSync(path.join(out, "sw.js"), sw);
 for (const f of fs.readdirSync(path.join(root, "icons"))) fs.copyFileSync(path.join(root, "icons", f), path.join(out, "icons", f));
+// Schriften (selbst ausgeliefert, damit sie auch offline da sind)
+const fdir = path.join(root, "app/fonts");
+if (fs.existsSync(fdir)) { fs.mkdirSync(path.join(out, "fonts"), { recursive: true }); for (const f of fs.readdirSync(fdir)) if (f.endsWith(".woff2")) fs.copyFileSync(path.join(fdir, f), path.join(out, "fonts", f)); }
 
 // Desktop-App: Name/Version/ID aus app.config.json übernehmen
 const tp = path.join(root, "src-tauri/tauri.conf.json");

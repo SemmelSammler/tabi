@@ -36,7 +36,10 @@ p { font-weight: 400; }
 .card-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp3); }
 .card-h h2 { font-size: var(--t3); }
 .card-h span { font-size: var(--t2); color: var(--muted); }
-.hero { gap: var(--sp2); }
+.hero { gap: var(--sp2); border: 0; color: var(--ink); background: linear-gradient(135deg, var(--hero-a), var(--hero-b));
+  --ink: var(--hero-ink); --muted: rgb(58 20 38 / .72); --faint: rgb(58 20 38 / .5); --line: rgb(58 20 38 / .14);
+  --surface: rgb(255 255 255 / .6); --surface-2: rgb(255 255 255 / .4); --accent: var(--hero-ink); --on-accent: #ffe3ec; --bad: #b3243a; --warn: #8a5a00; }
+.hero .badge { background: #3b2a40; color: #ffb3cd; }
 .hero .label { font-size: var(--t2); color: var(--muted); }
 .hero .big { font-size: var(--t5); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hero .sub { font-size: var(--t2); color: var(--muted); }
@@ -143,6 +146,11 @@ input[type="search"] { -webkit-appearance: none; appearance: none; }
 .hero .li { padding: var(--sp2) 0; border-top: 1px solid var(--line); }
 
 /* Personen-Farben (To-dos zuordnen) */
-.who { font-size: var(--t1); font-weight: 600; }
-.who-J { color: var(--accent); } .who-L { color: var(--jp); } .who-P { color: var(--tw); }
+.who { font-size: var(--t1); font-weight: 600; padding: 2px var(--sp2); border-radius: 999px; }
+.who-J { background: var(--p-j-bg); color: var(--p-j); } .who-L { background: var(--p-l-bg); color: var(--p-l); } .who-P { background: var(--p-p-bg); color: var(--p-p); }
 .btn-row .btn { font-size: var(--t2); padding: 0 var(--sp2); }
+/* Kategorie-Punkt vor Titeln */
+.cdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: var(--sp2); vertical-align: 1px; flex: none; }
+.cat-Verpflegung { background: var(--c-verpflegung); } .cat-Transport { background: var(--c-transport); } .cat-Aktivitäten { background: var(--c-aktivitaeten); }
+.cat-Unterkünfte { background: var(--c-unterkuenfte); } .cat-Sonstiges { background: var(--c-sonstiges); }
+.chip[data-k] .cdot { margin-right: 6px; }

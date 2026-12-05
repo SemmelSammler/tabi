@@ -250,11 +250,12 @@
     return li({ lead: '<button class="check" data-tcheck="' + esc(t.id) + '" aria-pressed="' + t.done + '" aria-label="Erledigt: ' + esc(t.t) + '">' + CHECK + "</button>",
       t: esc(t.t), s: esc(t.sub || ""), v: t.due ? '<span class="pill ' + cls + '">' + dShort(t.due) + "</span>" : "", vs: t.wer ? '<span class="who who-' + t.wer + '">' + esc(people()[t.wer]) + "</span>" : "", cls: "tight" + (t.done ? " off" : ""), attrs: 'data-tedit="' + esc(t.id) + '"' });
   }
+  function cdot(k) { return '<span class="cdot cat-' + esc(k) + '" aria-hidden="true"></span>'; }
   function rowLi(r, hi) {
     var sw = isAct(r);
     var note = r.orig ? "statt " + r.orig : [r.l !== "gratis" && r.l !== fmtE(r.e) ? r.l : "", r.n].filter(Boolean).join(" · ");
     var area = r.a && CAT[r.a] ? CAT[r.a].a : "";
-    return li({ lead: r.z === "–" ? "&nbsp;" : esc(r.z === "tagsüber" ? "Tag" : r.z), t: esc(r.t) + (sw ? ' <span class="accent" aria-hidden="true">⇄</span>' : ""),
+    return li({ lead: r.z === "–" ? "&nbsp;" : esc(r.z === "tagsüber" ? "Tag" : r.z), t: cdot(r.k) + esc(r.t) + (sw ? ' <span class="accent" aria-hidden="true">⇄</span>' : ""),
       s: esc([area, note].filter(Boolean).join(" · ")), v: r.e ? fmtE(r.e) : "gratis", vs: esc(r.k), tag: sw ? "button" : "div", attrs: sw ? 'data-row="' + esc(r.key) + '"' : "", cls: hi && r.key === hi ? "now" : "" });
   }
   function dayList(day, hi) { return '<div class="list">' + day.items.slice().sort(byTime).map(function (r) { return rowLi(r, hi); }).join("") + "</div>"; }
@@ -351,7 +352,7 @@
   function expLi(a) {
     var P = people();
     var who = a.typ === "ausgleich" ? P[a.payer] + " → " + P[a.fuer] : (a.payer === "G" ? "Gemeinsam" : P[a.payer]) + " · " + fuerText(a.fuer);
-    return li({ t: esc(a.typ === "ausgleich" ? "Ausgleich" : a.n || a.k), s: esc(who + " · " + fmtN(a.b) + " " + CUR[a.w]), v: fmtE(eurOf(a), 2), vs: esc(a.typ === "ausgleich" ? "Ausgleich" : a.k), tag: "button", attrs: 'data-edit="' + a.id + '"' });
+    return li({ t: (a.typ === "ausgleich" ? "" : cdot(a.k)) + esc(a.typ === "ausgleich" ? "Ausgleich" : a.n || a.k), s: esc(who + " · " + fmtN(a.b) + " " + CUR[a.w]), v: fmtE(eurOf(a), 2), vs: esc(a.typ === "ausgleich" ? "Ausgleich" : a.k), tag: "button", attrs: 'data-edit="' + a.id + '"' });
   }
   function viewAusgaben() {
     var plan = effPlan(), sp = spending(), ist = sum(sp, unser) / 2, planVar = {}, istCat = {};
@@ -363,7 +364,7 @@
     var list = ausgaben().sort(function (a, b) { return (b.d + b.ts).localeCompare(a.d + a.ts); }), groups = {}, keys = [];
     list.forEach(function (a) { if (!groups[a.d]) { groups[a.d] = []; keys.push(a.d); } groups[a.d].push(a); });
     return '<div class="card hero"><span class="label">Unterwegs ausgegeben · pro Person</span><span class="big">' + fmtE2(ist) + '</span><span class="sub">für euch zwei ' + fmtE2(ist * 2) + " · geplant " + fmtE(planSum) + " p. P. ohne Puffer" + (hasGast() ? " · Anteile von " + esc(people().P) + " sind nicht mitgezählt" : "") + "</span></div>" +
-      card("Plan und Ist", "pro Person", CATS.map(function (c) { var p = planVar[c], i = istCat[c]; return '<div class="field"><div class="kv"><span>' + c + "</span><b>" + fmtE(i) + ' <span class="muted">/ ' + fmtE(p) + '</span></b></div><div class="bar"><i class="' + (i > p ? "over" : "") + '" style="width:' + (p ? Math.min(100, i / p * 100) : 0) + '%"></i></div></div>'; }).join("")) +
+      card("Plan und Ist", "pro Person", CATS.map(function (c) { var p = planVar[c], i = istCat[c]; return '<div class="field"><div class="kv"><span>' + cdot(c) + c + "</span><b>" + fmtE(i) + ' <span class="muted">/ ' + fmtE(p) + '</span></b></div><div class="bar"><i class="cat-' + c + (i > p ? " over" : "") + '" style="width:' + (p ? Math.min(100, i / p * 100) : 0) + '%"></i></div></div>'; }).join("")) +
       (keys.length ? keys.map(function (d) { var arr = groups[d]; return card(dLabel(d), fmtE(sum(arr.filter(function (a) { return a.typ !== "ausgleich"; }), eurOf), 2), '<div class="list">' + arr.map(expLi).join("") + "</div>"); }).join("")
         : '<div class="card"><div class="empty">Noch nichts eingetragen. Tippe auf +, zum Beispiel für ein Bento für 1.200 ¥.</div></div>');
   }
@@ -411,7 +412,7 @@
     mehr: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>'
   };
   var TABS = [["heute", "Heute"], ["plan", "Plan"], ["akt", "Aktivitäten"], ["geld", "Geld"], ["mehr", "Mehr"]];
-  document.getElementById("app").innerHTML = '<div class="app"><header class="top"><h1>' + esc(CFG.name) + ' <span>· ' + '<span id="tripName"></span></span></h1><button class="today" data-go="mehr" aria-label="Abgleich und Einstellungen"><span id="todayChip"></span><span class="sdot" id="syncDot" hidden></span></button></header><main class="main" id="main"></main>' +
+  document.getElementById("app").innerHTML = '<div class="app"><header class="top"><h1>旅 ' + esc(CFG.name) + ' <span>· ' + '<span id="tripName"></span></span></h1><button class="today" data-go="mehr" aria-label="Abgleich und Einstellungen"><span id="todayChip"></span><span class="sdot" id="syncDot" hidden></span></button></header><main class="main" id="main"></main>' +
     '<nav class="tabs" role="tablist" aria-label="Bereiche">' + TABS.map(function (t) { return '<button class="tab" role="tab" data-tab="' + t[0] + '">' + ICON[t[0]] + t[1] + "</button>"; }).join("") + '</nav></div><div id="sheetRoot"></div><div id="toastRoot"></div>';
   mainEl = document.getElementById("main"); sheetRoot = document.getElementById("sheetRoot"); toastRoot = document.getElementById("toastRoot");
 
@@ -598,7 +599,7 @@
       '<div class="field"><span>Wer hat bezahlt?</span>' + seg("payer", [["J", esc(P.J)], ["L", esc(P.L)], ["G", "Gemeinsam"]].concat(g ? [["P", esc(P.P)]] : []), st.payer) + "</div>" +
       '<div class="field"><span>Für wen?</span><div class="chips">' + [["beide", esc(P.J) + " & " + esc(P.L)]].concat(g ? [["alle", "Alle drei"]] : []).concat([["J", "Nur " + esc(P.J)], ["L", "Nur " + esc(P.L)]]).concat(g ? [["P", "Nur " + esc(P.P)]] : [])
         .map(function (o) { return '<button type="button" class="chip" data-fuer="' + o[0] + '" aria-pressed="' + (o[0] === st.fuer) + '">' + o[1] + "</button>"; }).join("") + "</div></div>" +
-      '<div class="field"><span>Kategorie</span><div class="chips">' + CATS.map(function (c) { return '<button type="button" class="chip" data-k="' + c + '" aria-pressed="' + (c === st.k) + '">' + c + "</button>"; }).join("") + "</div></div>" +
+      '<div class="field"><span>Kategorie</span><div class="chips">' + CATS.map(function (c) { return '<button type="button" class="chip" data-k="' + c + '" aria-pressed="' + (c === st.k) + '">' + cdot(c) + c + "</button>"; }).join("") + "</div></div>" +
       '<label class="field"><span>Wofür</span><input id="eNotiz" type="text" maxlength="60" placeholder="z. B. Ramen in Shinjuku" value="' + esc(a ? a.n : "") + '"></label>' +
       '<label class="field"><span>Datum</span><input id="eDatum" type="date" value="' + (a ? a.d : t) + '"></label>' +
       '<p class="hint" id="ePreview"></p><button class="btn" type="submit">' + (a ? "Speichern" : "Eintragen") + "</button>" + (a ? '<button class="btn ghost" type="button" id="eDel">Löschen</button>' : "") + "</form>", function (root) {

@@ -3,8 +3,8 @@
   "id": "tabi",
   "beschreibung": "Reise-App Japan & Taiwan: Plan, Aktivitäten, Budget, Ausgaben",
   "server": "",
-  "farbe": "#8FB0FF",
-  "hintergrund": "#14161D",
+  "farbe": "#FF8FB6",
+  "hintergrund": "#1F1622",
   "bundleId": "de.tabi.app",
   "version": "0.1.0"
 }

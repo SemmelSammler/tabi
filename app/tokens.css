@@ -1,24 +1,33 @@
-/* Design-Regeln: ALLE Farben, Abstände, Radien und Schriften kommen von hier.
-   Eine Schrift (Systemschrift), 5 Größen, 2 Gewichte, Abstände im 4-px-Raster. Dunkel ist Standard. */
+/* Design-Regeln „Sakura-Nacht“: ALLE Farben, Abstände, Radien und Schriften kommen von hier.
+   Eine runde Schrift (Kanji fallen auf die runde iPhone-Schrift zurück), 5 Größen, 2 Gewichte, 4-px-Raster. Dunkel ist Standard. */
+@font-face { font-family: "Tabi Rund"; src: url("fonts/m-plus-rounded-1c-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Tabi Rund"; src: url("fonts/m-plus-rounded-1c-latin-700-normal.woff2") format("woff2"); font-weight: 600 800; font-display: swap; }
 :root {
-  --bg: #14161d; --surface: #1c1f28; --surface-2: #262a36; --line: #2c3140;
-  --ink: #ece9e3; --muted: #9aa0ad; --faint: #6b7180;
-  --accent: #8fb0ff; --on-accent: #0f1424;
-  --jp: #e8a37c; --tw: #74c7a6; --ok: #7fd1a0; --warn: #e9c46a; --bad: #ef8a80;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", "Noto Sans TC", sans-serif;
+  --bg: #1f1622; --surface: #2b1f2f; --surface-2: #3b2a40; --line: #3b2c40;
+  --ink: #f7eaf0; --muted: #bba5b5; --faint: #8a7488;
+  --accent: #ff8fb6; --on-accent: #2a1020;
+  --jp: #ffb37a; --tw: #8fe3c4; --ok: #8fe3c4; --warn: #ffd27a; --bad: #ff7a8a;
+  /* Farbverlauf oben (Kirschblüte → Pfirsich) mit dunkler Schrift */
+  --hero-a: #ff9ec0; --hero-b: #ffc6a8; --hero-ink: #3a1426;
+  /* Kategorien und Personen */
+  --c-verpflegung: #ffb37a; --c-transport: #7ab8ff; --c-aktivitaeten: #ff8fb6; --c-unterkuenfte: #b89bff; --c-sonstiges: #bba5b5;
+  --p-j-bg: #d7e8ff; --p-j: #1f4a8a; --p-l-bg: #ffd9e6; --p-l: #8a2048; --p-p-bg: #d5f3e6; --p-p: #1f6a4a;
+  --font: "Tabi Rund", "Hiragino Maru Gothic ProN", "Hiragino Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
   --t1: 12px; --t2: 14px; --t3: 16px; --t4: 20px; --t5: 32px;
   --sp1: 4px; --sp2: 8px; --sp3: 12px; --sp4: 16px; --sp5: 24px; --sp6: 32px;
-  --r-ctl: 10px; --r-card: 16px;
+  --r-ctl: 14px; --r-card: 20px;
   --tabbar: 62px;            /* Höhe der Tab-Leiste ohne den iPhone-Rand unten */
   --gutter-l: max(16px, env(safe-area-inset-left, 0px)); --gutter-r: max(16px, env(safe-area-inset-right, 0px));
   color-scheme: dark;
 }
 /* Hell: nach System, außer in „Mehr“ ist etwas anderes gewählt */
 @media (prefers-color-scheme: light) { :root:not([data-mode="dunkel"]) {
-  --bg: #f3f2ee; --surface: #ffffff; --surface-2: #ebeae5; --line: #dedcd5;
-  --ink: #1d2029; --muted: #5e6371; --faint: #8b909c; --accent: #3559c7; --on-accent: #ffffff;
-  --jp: #b65a2c; --tw: #227a5a; --ok: #2f8a55; --warn: #9a700f; --bad: #c2473b; color-scheme: light; } }
+  --bg: #fff5f8; --surface: #ffffff; --surface-2: #fbe7ee; --line: #f1dbe3;
+  --ink: #3a2030; --muted: #7d6170; --faint: #a88d9b; --accent: #c93f78; --on-accent: #ffffff;
+  --jp: #c8642a; --tw: #23866a; --ok: #23866a; --warn: #a8700f; --bad: #c8374a;
+  --c-sonstiges: #a88d9b; color-scheme: light; } }
 :root[data-mode="hell"] {
-  --bg: #f3f2ee; --surface: #ffffff; --surface-2: #ebeae5; --line: #dedcd5;
-  --ink: #1d2029; --muted: #5e6371; --faint: #8b909c; --accent: #3559c7; --on-accent: #ffffff;
-  --jp: #b65a2c; --tw: #227a5a; --ok: #2f8a55; --warn: #9a700f; --bad: #c2473b; color-scheme: light; }
+  --bg: #fff5f8; --surface: #ffffff; --surface-2: #fbe7ee; --line: #f1dbe3;
+  --ink: #3a2030; --muted: #7d6170; --faint: #a88d9b; --accent: #c93f78; --on-accent: #ffffff;
+  --jp: #c8642a; --tw: #23866a; --ok: #23866a; --warn: #a8700f; --bad: #c8374a;
+  --c-sonstiges: #a88d9b; color-scheme: light; }
