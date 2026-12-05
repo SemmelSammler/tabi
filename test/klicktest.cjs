@@ -35,6 +35,12 @@ const reise = path.join(__dirname, "reise-test.json");
     await pc.click('main [data-row*="Rathaus"]'); await pc.click(".sheet [data-swap]"); await pc.click('.sheet [data-reason="regen"]');
     await pc.click(".sheet [data-pick]");
     ok(await pc.locator("main .li-main .s", { hasText: "statt Aussicht Rathaus" }).count() === 1, "Aktivität getauscht");
+    // To-do bearbeiten und neu anlegen
+    await pc.click('[data-tab="mehr"]'); await pc.click('[data-tedit="t1"] .li-main'); await pc.fill("#tTitel", "Reisepass + Visum prüfen"); await pc.fill("#tDue", "2030-12-05"); await pc.click("#tOk");
+    await pc.click('[data-tedit="neu"]'); await pc.fill("#tTitel", "Yen wechseln"); await pc.click("#tOk");
+    await pc.click('[data-tcheck="t2"]');
+    ok(await pc.locator("text=Reisepass + Visum prüfen").count() === 1 && await pc.locator("text=Yen wechseln").count() === 1, "To-do geändert und neu angelegt");
+    await pc.click('[data-tab="heute"]');
     await pc.click('[data-tab="mehr"]'); await pc.click('button:text-is("Neu einrichten")');
     const key = (await pc.locator(".key").innerText()).trim();
     await pc.waitForTimeout(3500);
@@ -46,6 +52,10 @@ const reise = path.join(__dirname, "reise-test.json");
     ok(await ph.locator("text=Ramen").count() > 0, "Ausgabe vom Computer ist auf dem iPhone");
     await ph.click('[data-tab="plan"]');
     ok(await ph.locator("text=geändert").count() > 0, "Tausch vom Computer ist auf dem iPhone");
+    await ph.click('[data-tab="mehr"]');
+    ok(await ph.locator("text=Yen wechseln").count() === 1, "To-dos vom Computer sind auf dem iPhone");
+    const lage = await ph.evaluate(() => ({ unten: document.querySelector(".tabs").getBoundingClientRect().bottom, hoehe: innerHeight, breit: document.documentElement.scrollWidth, sicht: innerWidth }));
+    ok(Math.abs(lage.unten - lage.hoehe) < 1 && lage.breit <= lage.sicht, "Tab-Leiste sitzt ganz unten, nichts ragt seitlich raus");
 
     // Gleichzeitig: beide tragen etwas ein, bevor abgeglichen wird
     await ph.click('[data-tab="geld"]'); await ausgabe(ph, 3000, "L", "L", "Souvenir");

@@ -31,6 +31,7 @@
   function landCls(city) { return city === "Taipeh" || city === "Hualien" ? "tw" : "jp"; }
   function hrs(h) { return (h % 1 ? String(h).replace(".", ",") : h) + " h"; }
   function sum(rows, f) { f = f || function (r) { return r.e; }; return rows.reduce(function (a, r) { return a + f(r); }, 0); }
+  function zahl(v) { var n = parseFloat(String(v == null ? "" : v).trim().replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return isNaN(n) ? NaN : n; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function now() { return Date.now(); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -131,6 +132,38 @@
   function plannedMap(plan) { var m = {}; (plan || effPlan()).forEach(function (r) { if (r.a) (m[r.a] = m[r.a] || []).push(r); }); return m; }
   function findRow(key) { return effPlan().find(function (r) { return r.key === key; }); }
   function isAct(r) { return r.k === "Aktivitäten" && r.z !== "–"; }
+  function minOf(z) { return +z.slice(0, 2) * 60 + +z.slice(3, 5); }
+  function nextRow(day) { var d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return day.items.filter(function (r) { return /^\d/.test(r.z) && r.k !== "Verpflegung"; }).sort(byTime).find(function (r) { return minOf(r.z) >= m - 30; }); }
+  function hotelOn(iso) { return R().hotels.find(function (h) { return iso >= h.von && iso < h.bis; }); }
+
+  /* ================= Wetter (Open-Meteo, kostenlos, ohne Schlüssel; 16 Tage Vorschau) ================= */
+  var GEO = { Tokio: [35.68, 139.76], Kamakura: [35.32, 139.55], Hakone: [35.23, 139.02], Kyoto: [35.01, 135.77], Nara: [34.68, 135.80], Taipeh: [25.03, 121.56], Hualien: [23.99, 121.60] };
+  var WKEY = CFG.id + ".wetter", wxBusy = false, wxFail = 0;
+  var wetter = (function () { try { return JSON.parse(localStorage.getItem(WKEY)) || {}; } catch (e) { return {}; } })();
+  function ensureWeather() {
+    if (!R() || wxBusy || now() - wxFail < 600000) return;
+    var t = today(), end = isoOf(new Date(dObj(t).getTime() + 15 * 864e5)), need = [];
+    Object.keys(BASEDAY()).forEach(function (d) {
+      var c = cityOf(BASEDAY()[d].o);
+      if (d >= t && d <= end && need.indexOf(c) === -1 && (!wetter[c] || now() - wetter[c].at > 3 * 3600e3)) need.push(c);
+    });
+    if (!need.length) return;
+    wxBusy = true;
+    fetch("https://api.open-meteo.com/v1/forecast?latitude=" + need.map(function (c) { return GEO[c][0]; }).join(",") + "&longitude=" + need.map(function (c) { return GEO[c][1]; }).join(",") +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16").then(function (r) { return r.json(); }).then(function (j) {
+      (Array.isArray(j) ? j : [j]).forEach(function (x, i) {
+        var days = {}, D = x.daily; D.time.forEach(function (iso, k) { days[iso] = { c: D.weather_code[k], max: D.temperature_2m_max[k], min: D.temperature_2m_min[k], p: D.precipitation_probability_max[k] }; });
+        wetter[need[i]] = { at: now(), days: days };
+      });
+      try { localStorage.setItem(WKEY, JSON.stringify(wetter)); } catch (e) {}
+      wxBusy = false; if (ui.tab === "heute" || ui.tab === "plan") render(true);
+    }).catch(function () { wxBusy = false; wxFail = now(); });
+  }
+  function wx(city, iso) { var w = wetter[city]; return w && w.days[iso] && w.days[iso].max != null ? w.days[iso] : null; }
+  function wxIcon(c) { return c === 0 ? "☀️" : c <= 2 ? "🌤️" : c === 3 ? "☁️" : c <= 48 ? "🌫️" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "❄️" : c >= 95 ? "⛈️" : "🌧️"; }
+  function rainy(w) { return w && ((w.p || 0) >= 50 || (w.c >= 51 && w.c <= 67) || (w.c >= 80 && w.c <= 82) || w.c >= 95); }
+  function wxShort(w) { return wxIcon(w.c) + " " + Math.round(w.max) + "°"; }
+  function wxLine(w) { return wxIcon(w.c) + " " + Math.round(w.max) + "° / " + Math.round(w.min) + "°" + (w.p != null ? " · Regen " + w.p + " %" : ""); }
 
   /* ================= Geld ================= */
   function budget() {
@@ -172,20 +205,33 @@
       '<div class="li-main"><span class="t">' + o.t + "</span>" + (o.s ? '<span class="s">' + o.s + "</span>" : "") + "</div>" +
       '<div class="li-trail">' + (o.v ? '<span class="v">' + o.v + "</span>" : "") + (o.vs ? '<span class="s">' + o.vs + "</span>" : "") + "</div></" + tag + ">";
   }
-  function todoDone(t) { var x = state.todos[t.id]; return x ? !!x.v : !!t.doneDefault; }
-  function todoLi(t) {
-    var done = todoDone(t), n = daysBetween(today(), t.due);
-    var cls = done ? "" : n < 0 ? "bad" : n <= 3 ? "warn" : "";
-    return li({ lead: '<input type="checkbox" data-todo="' + esc(t.id) + '" ' + (done ? "checked" : "") + ' aria-label="' + esc(t.t) + '">', t: esc(t.t), s: esc(t.sub || ""), v: '<span class="pill ' + cls + '">' + dShort(t.due) + "</span>", cls: done ? "off" : "", tag: "label" });
+  /* To-dos: Grundliste aus der Reisedatei, Änderungen und eigene To-dos in state.todos (pro To-do mit Zeitstempel). */
+  function todoList() {
+    var list = [], T = state.todos;
+    (R() ? R().todos : []).forEach(function (t) {
+      var o = T[t.id] || {}; if (o.del) return;
+      list.push({ id: t.id, t: o.t != null ? o.t : t.t, sub: o.sub != null ? o.sub : t.sub || "", due: o.due || t.due, done: "v" in o ? !!o.v : !!t.doneDefault });
+    });
+    Object.keys(T).forEach(function (id) { var o = T[id]; if (o.neu && !o.del) list.push({ id: id, t: o.t, sub: o.sub || "", due: o.due, done: !!o.v }); });
+    return list;
   }
-  function rowLi(r) {
+  function openTodos() { return todoList().filter(function (x) { return !x.done; }).sort(function (a, b) { return (a.due || "9").localeCompare(b.due || "9"); }); }
+  function setTodo(id, patch) { state.todos[id] = Object.assign({}, state.todos[id] || {}, patch, { u: now() }); }
+  var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function todoLi(t) {
+    var n = t.due ? daysBetween(today(), t.due) : 99;
+    var cls = t.done ? "" : n < 0 ? "bad" : n <= 3 ? "warn" : "";
+    return li({ lead: '<button class="check" data-tcheck="' + esc(t.id) + '" aria-pressed="' + t.done + '" aria-label="Erledigt: ' + esc(t.t) + '">' + CHECK + "</button>",
+      t: esc(t.t), s: esc(t.sub || ""), v: t.due ? '<span class="pill ' + cls + '">' + dShort(t.due) + "</span>" : "", cls: "tight" + (t.done ? " off" : ""), attrs: 'data-tedit="' + esc(t.id) + '"' });
+  }
+  function rowLi(r, hi) {
     var sw = isAct(r);
     var note = r.orig ? "statt " + r.orig : [r.l !== "gratis" && r.l !== fmtE(r.e) ? r.l : "", r.n].filter(Boolean).join(" · ");
     var area = r.a && CAT[r.a] ? CAT[r.a].a : "";
     return li({ lead: r.z === "–" ? "&nbsp;" : esc(r.z === "tagsüber" ? "Tag" : r.z), t: esc(r.t) + (sw ? ' <span class="accent" aria-hidden="true">⇄</span>' : ""),
-      s: esc([area, note].filter(Boolean).join(" · ")), v: r.e ? fmtE(r.e) : "gratis", vs: esc(r.k), tag: sw ? "button" : "div", attrs: sw ? 'data-row="' + esc(r.key) + '"' : "" });
+      s: esc([area, note].filter(Boolean).join(" · ")), v: r.e ? fmtE(r.e) : "gratis", vs: esc(r.k), tag: sw ? "button" : "div", attrs: sw ? 'data-row="' + esc(r.key) + '"' : "", cls: hi && r.key === hi ? "now" : "" });
   }
-  function dayList(day) { return '<div class="list">' + day.items.slice().sort(byTime).map(rowLi).join("") + "</div>"; }
+  function dayList(day, hi) { return '<div class="list">' + day.items.slice().sort(byTime).map(function (r) { return rowLi(r, hi); }).join("") + "</div>"; }
   function aktLi(c, pm, day) {
     var when = pm[c.id] ? '<span class="accent">Im Plan ' + pm[c.id].map(function (r) { return dShort(r.d); }).join(", ") + "</span> · " : "";
     return li({ t: esc(c.n), s: when + esc([c.typ.join(", "), "ca. " + hrs(c.h), c.in ? "drinnen" : "draußen"].join(" · ")), v: fmtL(c.p, c.w), vs: c.p ? fmtE(eurCat(c)) : "", tag: "button", attrs: 'data-akt="' + c.id + '"' + (day ? ' data-akday="' + day + '"' : "") });
@@ -201,19 +247,23 @@
     var t = today(), b = budget(), days = getDays(), start = R().start, ende = R().ende;
     if (t < start) {
       var n = daysBetween(t, start), weeks = Math.max(1, n / 7);
-      var offen = R().todos.filter(function (x) { return !todoDone(x); }).sort(function (a, c) { return a.due.localeCompare(c.due); });
-      return '<section class="view"><div class="card hero"><span class="label">Noch ' + n + " " + (n === 1 ? "Tag" : "Tage") + ' bis zum Abflug</span><span class="big">' + fmtE(b.offen) + '</span><span class="sub">pro Person noch zu zahlen, inkl. ' + state.puffer + " % Puffer · " + fmtE(b.offen / weeks) + " pro Woche</span></div>" +
-        card("Als Nächstes", offen.length + " offen", '<div class="list">' + (offen.slice(0, 5).map(todoLi).join("") || '<div class="empty">Alles erledigt.</div>') + "</div>" + (offen.length > 5 ? '<button class="btn ghost" data-go="mehr">Alle To-dos</button>' : "")) +
+      var offen = openTodos();
+      return '<section class="view"><div class="card hero"><span class="label">Noch ' + n + " " + (n === 1 ? "Tag" : "Tage") + ' bis zum Abflug</span><span class="big">' + fmtE(b.offen) + '</span><span class="sub">pro Person noch zu zahlen, ' + (state.puffer ? "inkl. " + state.puffer + " % Puffer" : "ohne Puffer") + (n >= 28 ? " · " + fmtE(b.offen / weeks) + " pro Woche" : "") + "</span></div>" +
+        card("Als Nächstes", offen.length + " offen", '<div class="list">' + (offen.slice(0, 5).map(todoLi).join("") || '<div class="empty">Alles erledigt.</div>') + "</div>" + '<button class="btn ghost" data-go="mehr">' + (offen.length > 5 ? "Alle " + offen.length + " To-dos" : "Alle To-dos") + "</button>") +
         (days[0] ? card("Erster Tag", dLabel(days[0].d), dayList(days[0])) : "") + "</section>";
     }
     if (t > ende) return '<section class="view"><div class="card hero"><span class="label">Reise vorbei</span><span class="big">' + fmtE(sum(spending(), eurOf)) + '</span><span class="sub">unterwegs ausgegeben, zu zweit</span></div></section>';
     var day = days.find(function (x) { return x.d === t; });
     var ist = sum(spending().filter(function (a) { return a.d === t; }), eurOf) / 2;
     var planT = day ? day.kosten : 0, pct = planT ? Math.min(100, ist / planT * 100) : 0, city = day ? day.city : "Tokio";
-    return '<section class="view"><div class="card hero"><div class="title-row"><span class="badge ' + landCls(city) + '">' + KANJI[city] + '</span><div><span class="label">Tag ' + (daysBetween(start, t) + 1) + " von " + (daysBetween(start, ende) + 1) + "</span><h2>" + esc(day ? day.ort : "Unterwegs") + "</h2></div></div>" +
+    var w = wx(city, t), nx = day ? nextRow(day) : null, h = hotelOn(t), out = R().hotels.find(function (x) { return x.bis === t; });
+    return '<section class="view"><div class="card hero"><div class="title-row"><span class="badge ' + landCls(city) + '">' + KANJI[city] + '</span><div><span class="label">Tag ' + (daysBetween(start, t) + 1) + " von " + (daysBetween(start, ende) + 1) + (w ? " · " + wxLine(w) : "") + "</span><h2>" + esc(day ? day.ort : "Unterwegs") + "</h2></div></div>" +
+      (nx ? '<button class="li no-lead now" data-row="' + esc(nx.key) + '"' + (isAct(nx) ? "" : " disabled") + '><div class="li-main"><span class="s">Als Nächstes</span><span class="t">' + esc(nx.z + " · " + nx.t) + '</span></div><div class="li-trail"></div></button>' : "") +
       '<div class="kv"><span>Heute ausgegeben p. P.</span><b>' + fmtE2(ist) + ' <span class="muted">von ' + fmtE(planT) + '</span></b></div><div class="bar"><i class="' + (ist > planT ? "over" : "") + '" style="width:' + pct + '%"></i></div></div>' +
-      card("Plan B", city, '<p class="hint">Wetter schlecht, keine Lust oder zu teuer? Tippe im Tagesplan auf eine Aktivität mit ⇄ – oder such hier:</p><div class="chips"><button class="chip" data-aktgo="' + city + '|drinnen">Regen: drinnen</button><button class="chip" data-aktgo="' + city + '|guenstig">Günstig</button><button class="chip" data-aktgo="' + city + '|frei">Noch nicht geplant</button></div>') +
-      (day ? card("Tagesplan", fmtE(day.kosten) + " p. P.", dayList(day) + '<button class="btn ghost" data-addto="' + day.d + '">Aktivität hinzufügen</button>') : "") + "</section>";
+      (rainy(w) ? '<div class="card"><div class="card-h"><h2>Regen angesagt</h2><span>' + esc(wxLine(w)) + '</span></div><p class="hint">Tippe im Tagesplan auf eine Aktivität mit ⇄ → „Regen“, oder schau, was es drinnen gibt.</p><button class="btn ghost" data-aktgo="' + city + '|drinnen">Drinnen in ' + esc(city) + "</button></div>" : "") +
+      (day ? card("Tagesplan", fmtE(day.kosten) + " p. P.", dayList(day, nx && nx.key) + '<button class="btn ghost" data-addto="' + day.d + '">Aktivität hinzufügen</button>') : "") +
+      (h || out ? card("Unterkunft", "", '<div class="list">' + (out && out !== h ? li({ t: "Check-out: " + esc(out.n), s: esc(out.o) }) : "") + (h ? li({ t: esc(h.n), s: esc(h.o + " · bis " + dLabel(h.bis)) + (h.info ? "<br>" + esc(h.info) : ""), v: '<a class="link" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.n + " " + h.o) + '" target="_blank" rel="noopener">Karte</a>' }) : "") + "</div>") : "") +
+      card("Plan B", city, '<p class="hint">Keine Lust oder zu teuer? Tippe im Tagesplan auf eine Aktivität mit ⇄ – oder such hier:</p><div class="chips"><button class="chip" data-aktgo="' + city + '|drinnen">Drinnen</button><button class="chip" data-aktgo="' + city + '|guenstig">Günstig</button><button class="chip" data-aktgo="' + city + '|frei">Noch nicht geplant</button></div>') + "</section>";
   }
   function viewPlan() {
     var t = today(), days = getDays();
@@ -224,7 +274,8 @@
       html += '<div class="group"><span class="dot ' + (land === "Japan" ? "jp" : "tw") + '"></span>' + land + " · " + ds.length + " Tage · " + fmtE(sum(ds, function (d) { return d.kosten; })) + '</div><div class="card"><div class="list">';
       ds.forEach(function (d) {
         var hi = d.items.filter(isAct).sort(byTime).slice(0, 3).map(function (r) { return r.t.split(/[:(]/)[0].trim(); }).join(" · ");
-        html += li({ lead: "<b>" + dObj(d.d).getDate() + "</b>" + WD[dObj(d.d).getDay()], t: esc(d.ort), s: esc(hi || "Reisetag"), v: fmtE(d.kosten), vs: d.mod ? '<span class="accent">geändert</span>' : "", tag: "button", attrs: 'data-day="' + d.d + '"', cls: d.d === t ? "now" : "" });
+        var w = wx(d.city, d.d);
+        html += li({ lead: "<b>" + dObj(d.d).getDate() + "</b>" + WD[dObj(d.d).getDay()], t: esc(d.ort), s: (w ? '<span class="' + (rainy(w) ? "warn" : "") + '">' + esc(wxShort(w)) + (rainy(w) ? " · Regen " + w.p + " %" : "") + "</span> · " : "") + esc(hi || "Reisetag"), v: fmtE(d.kosten), vs: d.mod ? '<span class="accent">geändert</span>' : "", tag: "button", attrs: 'data-day="' + d.d + '"', cls: d.d === t ? "now" : "" });
       });
       html += "</div></div>";
     });
@@ -233,17 +284,26 @@
   function aktFilter(city, f, pm) {
     return KAT.filter(function (c) { return c.c === city && (f === "alle" || (f === "drinnen" && c.in) || (f === "guenstig" && eurCat(c) <= 10) || (f === "frei" && !pm[c.id])); });
   }
+  function aktCity() { var dT = getDays().find(function (d) { return d.d === today(); }); return ui.akt.city || (dT ? dT.city : "Tokio"); }
+  function aktListHtml() {
+    var city = aktCity(), f = ui.akt.f, pm = plannedMap(), q = (ui.akt.q || "").trim().toLowerCase();
+    var SYN = { onsen: ["onsen", "thermal", "bad", "spa"], bad: ["onsen", "thermal", "bad", "spa"], tempel: ["tempel", "schrein", "-ji", "-dera", "taisha"], essen: ["essen", "markt", "nachtmarkt"], aussicht: ["aussicht", "tower", "sky", "observatory"] };
+    var terms = SYN[q] || [q];
+    var list = q ? KAT.filter(function (c) { var hay = [c.n, c.a, c.c, c.typ.join(" "), c.note].join(" ").toLowerCase(); return terms.some(function (w) { return hay.indexOf(w) !== -1; }) && aktFilter(c.c, f, pm).indexOf(c) !== -1; }) : aktFilter(city, f, pm);
+    var group = function (c) { return q ? c.c + " · " + c.a : c.a; };
+    var groups = list.map(group).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var inPlan = list.filter(function (c) { return pm[c.id]; }).length;
+    return '<p class="hint">' + list.length + " Aktivitäten" + (q ? " für „" + esc(ui.akt.q.trim()) + "“" : " in " + esc(city)) + " · " + inPlan + " davon im Plan. Preise pro Person.</p>" +
+      (groups.map(function (g) {
+        return card(esc(g), "", '<div class="list">' + list.filter(function (c) { return group(c) === g; }).sort(function (x, y) { return (!!pm[y.id] - !!pm[x.id]) || x.n.localeCompare(y.n); }).map(function (c) { return aktLi(c, pm); }).join("") + "</div>");
+      }).join("") || '<div class="card"><div class="empty">Nichts gefunden. Anderen Filter oder Suchbegriff wählen.</div></div>');
+  }
   function viewAkt() {
-    var dT = getDays().find(function (d) { return d.d === today(); });
-    var city = ui.akt.city || (dT ? dT.city : "Tokio"), f = ui.akt.f, pm = plannedMap(), list = aktFilter(city, f, pm);
-    var areas = list.map(function (c) { return c.a; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-    var inPlan = KAT.filter(function (c) { return c.c === city && pm[c.id]; }).length;
-    return '<section class="view"><div class="chips scroll">' + CITIES.map(function (c) { return '<button class="chip" data-city="' + c + '" aria-pressed="' + (c === city) + '">' + c + "</button>"; }).join("") + "</div>" +
-      seg("af", [["alle", "Alle"], ["drinnen", "Drinnen"], ["guenstig", "≤ 10 €"], ["frei", "Nicht geplant"]], f) +
-      '<p class="hint">' + list.length + " Aktivitäten · " + inPlan + " davon im Plan. Preise pro Person.</p>" +
-      (areas.map(function (a) {
-        return card(esc(a), "", '<div class="list">' + list.filter(function (c) { return c.a === a; }).sort(function (x, y) { return (!!pm[y.id] - !!pm[x.id]) || x.n.localeCompare(y.n); }).map(function (c) { return aktLi(c, pm); }).join("") + "</div>");
-      }).join("") || '<div class="empty">Nichts gefunden. Anderen Filter wählen.</div>') + "</section>";
+    var city = aktCity(), q = ui.akt.q || "";
+    return '<section class="view"><label class="field"><input id="aSuche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Suchen, z. B. Onsen, Tempel, Pokémon" value="' + esc(q) + '" aria-label="Aktivitäten suchen"></label>' +
+      '<div class="chips scroll">' + CITIES.map(function (c) { return '<button class="chip" data-city="' + c + '" aria-pressed="' + (!q && c === city) + '">' + c + "</button>"; }).join("") + "</div>" +
+      seg("af", [["alle", "Alle"], ["drinnen", "Drinnen"], ["guenstig", "≤ 10 €"], ["frei", "Nicht geplant"]], ui.akt.f) +
+      '<div class="view" id="aktList">' + aktListHtml() + "</div></section>";
   }
   function viewGeld() {
     var g = ui.geld;
@@ -252,7 +312,7 @@
   function viewBudget() {
     var b = budget(), n = Math.max(0, daysBetween(today(), R().start));
     var rows = Object.keys(b.cats).map(function (c) { var x = b.cats[c]; return "<tr><td>" + c + "</td><td>" + (x.paid ? fmtE(x.paid) : "–") + "</td><td>" + (x.jp ? fmtE(x.jp) : "–") + "</td><td>" + (x.tw ? fmtE(x.tw) : "–") + "</td></tr>"; }).join("");
-    return '<div class="card hero"><span class="label">Pro Person noch zu zahlen</span><span class="big">' + fmtE(b.offen) + '</span><span class="sub">' + (state.puffer ? "inkl. " + fmtE(b.pufferSum) + " Puffer" : "ohne Puffer") + (n ? " · " + fmtE(b.offen / Math.max(1, n / 7)) + " pro Woche bis zum Abflug" : "") + "</span>" +
+    return '<div class="card hero"><span class="label">Pro Person noch zu zahlen</span><span class="big">' + fmtE(b.offen) + '</span><span class="sub">' + (state.puffer ? "inkl. " + fmtE(b.pufferSum) + " Puffer" : "ohne Puffer") + (n >= 28 ? " · " + fmtE(b.offen / (n / 7)) + " pro Woche bis zum Abflug" : "") + "</span>" +
       seg("puffer", [[0, "0 % Puffer"], [10, "10 % Puffer"], [15, "15 % Puffer"]].map(function (o) { return [String(o[0]), o[1]]; }), String(state.puffer)) +
       '<div class="stats"><div class="stat"><b>' + fmtE(b.paid) + '</b><span>schon bezahlt</span></div><div class="stat"><b>' + fmtE(b.byLand.Japan.tot) + '</b><span>offen Japan</span></div><div class="stat"><b>' + fmtE(b.byLand.Taiwan.tot) + "</b><span>offen Taiwan</span></div></div>" +
       '<div class="kv"><span>Reise gesamt</span><b>' + fmtE(b.gesamt) + "</b></div>" +
@@ -295,11 +355,11 @@
   function viewMehr() {
     var t = today(), mode = ui.mode || "system", r = R(), parts = [];
     if (r) {
-      var sorted = r.todos.slice().sort(function (a, b) { return (todoDone(a) - todoDone(b)) || a.due.localeCompare(b.due); });
-      parts.push(card("To-dos", r.todos.filter(function (x) { return !todoDone(x); }).length + " offen", '<div class="list">' + sorted.map(todoLi).join("") + "</div>"));
+      var all = todoList(), sorted = all.slice().sort(function (a, b) { return (a.done - b.done) || (a.due || "9").localeCompare(b.due || "9"); });
+      parts.push(card("To-dos", all.filter(function (x) { return !x.done; }).length + " offen", '<div class="list">' + (sorted.map(todoLi).join("") || '<div class="empty">Keine To-dos.</div>') + '</div><button class="btn ghost" data-tedit="neu">Neues To-do</button>'));
       parts.push(card("Flüge", "", '<div class="list">' + r.flights.map(function (f) { var d = f.ab.slice(0, 10); return li({ lead: "<b>" + dObj(d).getDate() + "</b>" + WD[dObj(d).getDay()], t: esc(f.von) + " → " + esc(f.nach), s: esc(f.ab.slice(11) + " → " + f.an + " · " + f.info), v: esc(f.t) }); }).join("") + "</div>"));
       parts.push(card("Hotels", "", '<div class="list">' + r.hotels.map(function (h) { var live = t >= h.von && t < h.bis; return li({ t: esc(h.n) + (live ? ' <span class="accent">· jetzt</span>' : ""), s: esc(h.o + " · " + dShort(h.von) + "–" + dShort(h.bis) + " · " + daysBetween(h.von, h.bis) + " Nächte · " + fmtE(h.p) + " zu zweit") + "<br>" + esc(h.info), v: '<span class="pill ' + (h.st === "bezahlt" ? "ok" : "") + '">' + esc(h.st) + "</span>" }); }).join("") + "</div>"));
-      parts.push(card("Wechselkurse", "", '<div class="btn-row"><label class="field"><span>1 € in Yen</span><input id="kJpy" type="number" inputmode="decimal" step="0.1" value="' + state.kurse.jpy + '"></label><label class="field"><span>1 € in NT$</span><input id="kTwd" type="number" inputmode="decimal" step="0.1" value="' + state.kurse.twd + '"></label></div><p class="hint">Gilt für Ausgaben, Aktivitätspreise und die Abrechnung.</p>'));
+      parts.push(card("Wechselkurse", "", '<div class="btn-row"><label class="field"><span>1 € in Yen</span><input id="kJpy" type="text" inputmode="decimal" value="' + String(state.kurse.jpy).replace(".", ",") + '"></label><label class="field"><span>1 € in NT$</span><input id="kTwd" type="text" inputmode="decimal" value="' + String(state.kurse.twd).replace(".", ",") + '"></label></div><p class="hint">Gilt für Ausgaben, Aktivitätspreise und die Abrechnung.</p>'));
     }
     parts.push(syncCard());
     parts.push(card("Darstellung", "", seg("mode", [["system", "System"], ["hell", "Hell"], ["dunkel", "Dunkel"]], mode)));
@@ -321,7 +381,7 @@
     mehr: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>'
   };
   var TABS = [["heute", "Heute"], ["plan", "Plan"], ["akt", "Aktivitäten"], ["geld", "Geld"], ["mehr", "Mehr"]];
-  document.getElementById("app").innerHTML = '<div class="app"><header class="top"><h1>' + esc(CFG.name) + ' <span>· ' + '<span id="tripName"></span></span></h1><div class="today" id="todayChip"></div></header><main class="main" id="main"></main>' +
+  document.getElementById("app").innerHTML = '<div class="app"><header class="top"><h1>' + esc(CFG.name) + ' <span>· ' + '<span id="tripName"></span></span></h1><button class="today" data-go="mehr" aria-label="Abgleich und Einstellungen"><span id="todayChip"></span><span class="sdot" id="syncDot" hidden></span></button></header><main class="main" id="main"></main>' +
     '<nav class="tabs" role="tablist" aria-label="Bereiche">' + TABS.map(function (t) { return '<button class="tab" role="tab" data-tab="' + t[0] + '">' + ICON[t[0]] + t[1] + "</button>"; }).join("") + '</nav></div><div id="sheetRoot"></div><div id="toastRoot"></div>';
   mainEl = document.getElementById("main"); sheetRoot = document.getElementById("sheetRoot"); toastRoot = document.getElementById("toastRoot");
 
@@ -329,13 +389,15 @@
   function render(keepScroll) {
     document.documentElement.dataset.mode = ui.mode && ui.mode !== "system" ? ui.mode : "";
     var t = today(), chip = document.getElementById("todayChip");
-    chip.textContent = (ui.simDate ? "Test · " : "") + dLabel(t); chip.classList.toggle("sim", !!ui.simDate);
+    chip.textContent = (ui.simDate ? "Test · " : "") + dLabel(t); chip.parentNode.classList.toggle("sim", !!ui.simDate); syncDot();
     document.getElementById("tripName").textContent = R() ? R().name || "" : "";
     document.querySelectorAll(".tab").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.tab === ui.tab)); });
-    var top = mainEl.scrollTop;
+    var top = window.scrollY;
     mainEl.innerHTML = !R() && ui.tab !== "mehr" ? viewWillkommen() : VIEWS[ui.tab]();
-    mainEl.scrollTop = keepScroll ? top : 0;
+    window.scrollTo(0, keepScroll ? top : 0);
+    if (!keepScroll && ui.tab === "plan") { var nowEl = mainEl.querySelector(".li.now"); if (nowEl) nowEl.scrollIntoView({ block: "center" }); }
     var fab = document.getElementById("fab"); if (fab) fab.remove();
+    if (R() && (ui.tab === "heute" || ui.tab === "plan")) ensureWeather();
     if (R() && ((ui.tab === "heute" && t >= R().start) || (ui.tab === "geld" && ui.geld !== "budget"))) {
       var b = document.createElement("button"); b.className = "fab"; b.id = "fab"; b.setAttribute("aria-label", "Ausgabe eintragen"); b.textContent = "+";
       b.onclick = function () { openExpense(); }; document.body.appendChild(b);
@@ -344,16 +406,22 @@
 
   /* ================= Fenster von unten ================= */
   function openSheet(title, body, onMount) {
-    sheetRoot.innerHTML = '<div class="sheet-back" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title.replace(/<[^>]+>/g, "")) + '"><div class="sheet-h"><h2>' + title + '</h2><button class="x" data-close aria-label="Schließen">×</button></div><div class="sheet-b">' + body + "</div></div>";
+    sheetRoot.innerHTML = '<div class="sheet-back" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title.replace(/<[^>]+>/g, "")) + '"><div class="grab" aria-hidden="true"></div><div class="sheet-h"><h2>' + title + '</h2><button class="x" data-close aria-label="Schließen">×</button></div><div class="sheet-b">' + body + "</div></div>";
     sheetRoot.querySelectorAll("[data-close]").forEach(function (el) { el.onclick = closeSheet; });
+    document.body.classList.add("locked");
+    var sh = sheetRoot.querySelector(".sheet"), body = sh.querySelector(".sheet-b"), y0 = null, dy = 0;
+    sh.addEventListener("touchstart", function (e) { if (body.contains(e.target) && body.scrollTop > 0) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+    sh.addEventListener("touchmove", function (e) { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 0) sh.style.transform = "translateY(" + dy + "px)"; }, { passive: true });
+    sh.addEventListener("touchend", function () { if (y0 == null) return; y0 = null; if (dy > 100) closeSheet(); else sh.style.transform = ""; });
     if (onMount) onMount(sheetRoot);
   }
-  function closeSheet() { sheetRoot.innerHTML = ""; }
+  function closeSheet() { sheetRoot.innerHTML = ""; document.body.classList.remove("locked"); }
 
   function openDay(iso) {
     var day = getDays().find(function (d) { return d.d === iso; });
     var ist = sum(spending().filter(function (a) { return a.d === iso; }), eurOf) / 2;
-    openSheet(dLabel(iso) + " · " + esc(day.ort), '<div class="stats"><div class="stat"><b>' + fmtE(day.kosten) + '</b><span>geplant p. P.</span></div><div class="stat"><b>' + fmtE2(ist) + '</b><span>ausgegeben p. P.</span></div><div class="stat"><b>' + day.items.filter(isAct).length + "</b><span>Aktivitäten</span></div></div>" +
+    var w = wx(day.city, iso);
+    openSheet(dLabel(iso) + " · " + esc(day.ort), (w ? '<div class="kv"><span>Wetter</span><b>' + esc(wxLine(w)) + "</b></div>" + (rainy(w) ? '<button class="btn ghost" data-aktgo="' + day.city + '|drinnen">Regen? Drinnen-Aktivitäten</button>' : "") : "") + '<div class="stats"><div class="stat"><b>' + fmtE(day.kosten) + '</b><span>geplant p. P.</span></div><div class="stat"><b>' + fmtE2(ist) + '</b><span>ausgegeben</span></div><div class="stat"><b>' + day.items.filter(isAct).length + "</b><span>Aktivitäten</span></div></div>" +
       dayList(day) + '<button class="btn ghost" data-addto="' + iso + '">Aktivität hinzufügen</button>');
   }
   function catLines(c) {
@@ -448,6 +516,31 @@
     openSheet("Hinzufügen · " + dLabel(iso), '<p class="hint">' + esc(city) + " · tippe eine Aktivität an, dann Uhrzeit wählen.</p><div class=\"list\">" + list.map(function (c) { return aktLi(c, pm, iso); }).join("") + "</div>");
   }
 
+  function openTodo(id) {
+    var t = id === "neu" ? null : todoList().find(function (x) { return x.id === id; });
+    var st = { done: t ? t.done : false };
+    openSheet(t ? "To-do bearbeiten" : "Neues To-do", '<label class="field"><span>Aufgabe</span><input id="tTitel" type="text" maxlength="80" value="' + esc(t ? t.t : "") + '" placeholder="z. B. Bargeld wechseln"></label>' +
+      '<label class="field"><span>Notiz</span><input id="tNotiz" type="text" maxlength="120" value="' + esc(t ? t.sub : "") + '" placeholder="optional"></label>' +
+      '<label class="field"><span>Fällig am</span><input id="tDue" type="date" value="' + (t ? t.due || "" : today()) + '"></label>' +
+      '<div class="field"><span>Status</span>' + seg("tdone", [["0", "Offen"], ["1", "Erledigt"]], st.done ? "1" : "0") + "</div>" +
+      '<button class="btn" id="tOk">' + (t ? "Speichern" : "Hinzufügen") + "</button>" + (t ? '<button class="btn ghost" id="eDel">Löschen</button>' : ""), function (root) {
+      root.querySelectorAll("[data-tdone]").forEach(function (b) { b.onclick = function () { st.done = b.dataset.tdone === "1"; root.querySelectorAll("[data-tdone]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }; });
+      if (!t) setTimeout(function () { root.querySelector("#tTitel").focus(); }, 50);
+      root.querySelector("#tOk").onclick = function () {
+        var titel = root.querySelector("#tTitel").value.trim();
+        if (!titel) { root.querySelector("#tTitel").focus(); return toast("Bitte eine Aufgabe eintragen."); }
+        var patch = { t: titel, sub: root.querySelector("#tNotiz").value.trim(), due: root.querySelector("#tDue").value || "", v: st.done };
+        if (t) setTodo(t.id, patch); else setTodo("c-" + uid(), Object.assign(patch, { neu: true }));
+        save(); closeSheet(); render(true); toast(t ? "Gespeichert" : "To-do hinzugefügt");
+      };
+      var del = root.querySelector("#eDel"), armed = false;
+      if (del) del.onclick = function () {
+        if (!armed) { armed = true; del.textContent = "Wirklich löschen?"; del.className = "btn danger"; return; }
+        setTodo(t.id, { del: true }); save(); closeSheet(); render(true);
+        toast("Gelöscht", function () { setTodo(t.id, { del: false }); save(); render(true); });
+      };
+    });
+  }
   function previewDebt(v, payer, fuer) {
     var P = people();
     if (payer !== "G" && fuer === "beide") return " · " + P[payer === "J" ? "L" : "J"] + " schuldet " + P[payer] + " " + fmtE(v / 2, 2);
@@ -472,7 +565,7 @@
     var t = today(), dd = getDays().find(function (d) { return d.d === t; }), land = dd && dd.reise, P = people();
     var st = { w: a ? a.w : land === "Taiwan" ? "TWD" : land === "Japan" ? "JPY" : "EUR", k: a ? a.k : "Verpflegung", payer: a ? a.payer : ui.lastPayer, fuer: a ? a.fuer : "beide" };
     openSheet(a ? "Ausgabe ändern" : "Neue Ausgabe", '<form id="expForm" class="view" novalidate style="padding:0">' +
-      '<div class="amount"><input id="eBetrag" type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="' + (a ? a.b : "") + '" aria-label="Betrag">' + seg("w", [["JPY", "¥"], ["TWD", "NT$"], ["EUR", "€"]], st.w) + "</div>" +
+      '<div class="amount"><input id="eBetrag" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="' + (a ? String(a.b).replace(".", ",") : "") + '" aria-label="Betrag">' + seg("w", [["JPY", "¥"], ["TWD", "NT$"], ["EUR", "€"]], st.w) + "</div>" +
       '<div class="field"><span>Wer hat bezahlt?</span>' + seg("payer", [["J", esc(P.J)], ["L", esc(P.L)], ["G", "Gemeinsam"]], st.payer) + "</div>" +
       '<div class="field"><span>Für wen?</span>' + seg("fuer", [["beide", "Für beide"], ["J", esc(P.J)], ["L", esc(P.L)]], st.fuer) + "</div>" +
       '<div class="field"><span>Kategorie</span><div class="chips">' + CATS.map(function (c) { return '<button type="button" class="chip" data-k="' + c + '" aria-pressed="' + (c === st.k) + '">' + c + "</button>"; }).join("") + "</div></div>" +
@@ -480,7 +573,7 @@
       '<label class="field"><span>Datum</span><input id="eDatum" type="date" value="' + (a ? a.d : t) + '"></label>' +
       '<p class="hint" id="ePreview"></p><button class="btn" type="submit">' + (a ? "Speichern" : "Eintragen") + "</button>" + (a ? '<button class="btn ghost" type="button" id="eDel">Löschen</button>' : "") + "</form>", function (root) {
       var inp = root.querySelector("#eBetrag");
-      function prev() { var b = parseFloat(inp.value), out = root.querySelector("#ePreview"); if (!(b > 0)) { out.textContent = ""; return; } var v = b / rate(st.w); out.textContent = "= " + fmtE(v, 2) + previewDebt(v, st.payer, st.fuer); }
+      function prev() { var b = zahl(inp.value), out = root.querySelector("#ePreview"); if (!(b > 0)) { out.textContent = ""; return; } var v = b / rate(st.w); out.textContent = "= " + fmtE(v, 2) + previewDebt(v, st.payer, st.fuer); }
       ["w", "payer", "fuer", "k"].forEach(function (name) {
         root.querySelectorAll("[data-" + name + "]").forEach(function (b) { b.onclick = function () { st[name] = b.dataset[name]; root.querySelectorAll("[data-" + name + "]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); prev(); }; });
       });
@@ -488,7 +581,7 @@
       if (!a) setTimeout(function () { inp.focus(); }, 50);
       root.querySelector("#expForm").onsubmit = function (e) {
         e.preventDefault();
-        var b = parseFloat(inp.value);
+        var b = zahl(inp.value);
         if (!(b > 0)) { inp.focus(); root.querySelector("#ePreview").textContent = "Bitte einen Betrag eingeben."; return; }
         upsertAusgabe({ id: a ? a.id : uid(), b: b, w: st.w, k: st.k, payer: st.payer, fuer: st.fuer, n: root.querySelector("#eNotiz").value.trim(), d: root.querySelector("#eDatum").value || t, ts: a ? a.ts : new Date().toISOString(), u: now() });
         ui.lastPayer = st.payer; save(); closeSheet(); render(true); toast(a ? "Gespeichert" : "Eingetragen");
@@ -500,10 +593,10 @@
     var s = settle(), P = people();
     var from = a ? a.payer : s.netJ > 0 ? "L" : "J", to = from === "J" ? "L" : "J";
     var amt = a ? a.b : Math.round(Math.abs(s.netJ) * 100) / 100;
-    openSheet("Ausgleich", '<p class="hint">' + esc(P[from]) + " zahlt " + esc(P[to]) + ' zurück. Das zählt nicht als Ausgabe.</p><label class="field"><span>Betrag in Euro</span><input id="sBetrag" type="number" inputmode="decimal" step="0.01" value="' + amt + '"></label>' +
+    openSheet("Ausgleich", '<p class="hint">' + esc(P[from]) + " zahlt " + esc(P[to]) + ' zurück. Das zählt nicht als Ausgabe.</p><label class="field"><span>Betrag in Euro</span><input id="sBetrag" type="text" inputmode="decimal" value="' + String(amt).replace(".", ",") + '"></label>' +
       '<label class="field"><span>Datum</span><input id="sDatum" type="date" value="' + (a ? a.d : today()) + '"></label><button class="btn" id="sOk">' + (a ? "Speichern" : "Eintragen") + "</button>" + (a ? '<button class="btn ghost" id="eDel">Löschen</button>' : ""), function (root) {
       root.querySelector("#sOk").onclick = function () {
-        var b = parseFloat(root.querySelector("#sBetrag").value); if (!(b > 0)) return;
+        var b = zahl(root.querySelector("#sBetrag").value); if (!(b > 0)) return toast("Bitte einen Betrag eingeben.");
         upsertAusgabe({ id: a ? a.id : uid(), typ: "ausgleich", b: b, w: "EUR", k: "Sonstiges", payer: from, fuer: to, n: "", d: root.querySelector("#sDatum").value || today(), ts: a ? a.ts : new Date().toISOString(), u: now() });
         save(); closeSheet(); render(true); toast("Ausgleich eingetragen");
       };
@@ -542,6 +635,12 @@
   var SY = window.AppSync;
   var syncCfg = (function () { try { return JSON.parse(localStorage.getItem(SYNC_CFG)) || {}; } catch (e) { return {}; } })();
   var syncRun = { busy: false, err: null, timer: null, pending: null };
+  function syncDot() {
+    var d = document.getElementById("syncDot"); if (!d) return;
+    d.hidden = !syncCfg.key;
+    var st = syncRun.err ? "fehler" : (syncRun.pending || syncRun.busy || SY.hash(JSON.stringify(state)) !== syncCfg.hash) ? "warte" : "ok";
+    d.className = "sdot " + st; d.title = st === "ok" ? "Abgeglichen" : st === "warte" ? "Wird abgeglichen" : "Abgleich-Fehler";
+  }
   var sameOrigin = /^https?:$/.test(location.protocol) && location.hostname !== "tauri.localhost";
   function server() { return syncCfg.server || (sameOrigin ? "" : CFG.server || ""); }
   function syncSaveCfg() { try { localStorage.setItem(SYNC_CFG, JSON.stringify(syncCfg)); } catch (e) {} }
@@ -549,7 +648,8 @@
   function syncChanged(json) {
     var h = SY && SY.hash(json);
     if (!syncReady() || h === syncCfg.hash || h === syncRun.pending) return;
-    syncRun.pending = h; clearTimeout(syncRun.timer); syncRun.timer = setTimeout(function () { syncRun.pending = null; syncPush(); }, 3000);
+    syncRun.pending = h; clearTimeout(syncRun.timer); syncRun.timer = setTimeout(function () { syncRun.pending = null; syncPush(); syncDot(); }, 3000);
+    syncDot();
   }
   function persist() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
   function mergeRemote(r) { state = merge(state, r.data); syncCfg.v = r.v; syncCfg.at = r.at; syncCfg.hash = null; syncSaveCfg(); persist(); render(true); }
@@ -560,21 +660,21 @@
     syncRun.busy = true;
     SY.push(server(), syncCfg.key, syncCfg.v || 0, JSON.parse(json)).then(function (r) {
       syncRun.busy = false; syncRun.err = null;
-      if (r.ok) { syncCfg.v = r.v; syncCfg.at = r.at; syncCfg.hash = SY.hash(json); syncSaveCfg(); if (ui.tab === "mehr") render(true); return; }
+      if (r.ok) { syncCfg.v = r.v; syncCfg.at = r.at; syncCfg.hash = SY.hash(json); syncSaveCfg(); if (ui.tab === "mehr") render(true); syncDot(); return; }
       if (r.conflict && tries < 3) { mergeRemote(r.remote); syncPush(tries + 1); }
-    }, function (e) { syncRun.busy = false; syncRun.err = e.message; if (ui.tab === "mehr") render(true); });
+    }, function (e) { syncRun.busy = false; syncRun.err = e.message; if (ui.tab === "mehr") render(true); syncDot(); });
   }
   function syncPull(manuell) {
     if (!syncReady() || syncRun.busy) return;
     syncRun.busy = true;
     SY.pull(server(), syncCfg.key).then(function (r) {
-      syncRun.busy = false; syncRun.err = null;
+      syncRun.busy = false; syncRun.err = null; syncDot();
       var lokal = SY.hash(JSON.stringify(state)) !== syncCfg.hash;
       if (!r) { syncPush(); return; }
       if (r.v === syncCfg.v) { if (lokal) syncPush(); else if (manuell) toast("Alles aktuell."); return; }
       if (!lokal) { syncApply(r); if (manuell) toast("Neuer Stand geladen."); return; }
       mergeRemote(r); syncPush(); if (manuell) toast("Zusammengeführt.");
-    }, function (e) { syncRun.busy = false; syncRun.err = e.message; if (manuell) toast("Abgleich: " + e.message); });
+    }, function (e) { syncRun.busy = false; syncRun.err = e.message; syncDot(); if (manuell) toast("Abgleich: " + e.message); });
   }
   function syncApply(r) { state = normal(r.data); syncCfg.v = r.v; syncCfg.at = r.at; syncCfg.hash = SY.hash(JSON.stringify(state)); syncSaveCfg(); persist(); render(true); }
   function syncCard() {
@@ -582,7 +682,7 @@
     if (!syncCfg.key) inner = '<p class="hint">Gleicht alles verschlüsselt zwischen euren Handys ab. Auf dem ersten Gerät „Neu einrichten“, auf dem zweiten mit dem Schlüssel verbinden.</p><div class="btn-row"><button class="btn" data-act="syncNeu">Neu einrichten</button><button class="btn ghost" data-act="syncVerbinden">Mit Schlüssel verbinden</button></div>';
     else inner = '<p class="hint">' + (syncRun.err ? '<span class="warn">Fehler: ' + esc(syncRun.err) + "</span>" : syncCfg.at ? "Zuletzt abgeglichen: " + new Date(syncCfg.at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "Noch nicht abgeglichen.") + "</p>" +
       (ui.zeigeKey ? '<div class="key">' + esc(syncCfg.key) + '</div><button class="btn ghost" data-act="keyCopy">Schlüssel kopieren</button>' : "") +
-      '<button class="btn" data-act="syncJetzt">Jetzt abgleichen</button><div class="btn-row"><button class="btn ghost" data-act="syncKey">' + (ui.zeigeKey ? "Schlüssel verbergen" : "Schlüssel zeigen") + '</button><button class="btn ghost" data-act="syncAus">Trennen</button></div>';
+      '<button class="btn" data-act="syncJetzt">Jetzt abgleichen</button><div class="btn-row"><button class="btn ghost" data-act="syncKey">' + (ui.zeigeKey ? "Ausblenden" : "Schlüssel zeigen") + '</button><button class="btn ghost" data-act="syncAus">Trennen</button></div>';
     var srv = sameOrigin ? "" : '<label class="field"><span>Server</span><input id="f-server" value="' + esc(syncCfg.server || "") + '" placeholder="' + esc(CFG.server || "https://tabi.pages.dev") + '" autocomplete="off" spellcheck="false"></label>';
     return card("Abgleich zwischen Geräten", "", inner + srv);
   }
@@ -607,6 +707,8 @@
   var armedId = null;
   function act(el) {
     var k = el.dataset;
+    if (k.tcheck) { var td = todoList().find(function (x) { return x.id === k.tcheck; }); setTodo(k.tcheck, { v: !(td && td.done) }); save(); render(true); return toast(td && td.done ? "Wieder offen" : "Erledigt ✓"); }
+    if (k.tedit) return openTodo(k.tedit);
     if (k.pick) return pickAlt(k.key, k.pick);
     if (k.reason) return openSwap(k.key, k.reason);
     if (k.swap) return openSwap(k.swap);
@@ -620,8 +722,8 @@
     if (k.edit) return openExpense(k.edit);
     if (k.go) { ui.tab = k.go; saveUi(); return render(); }
     if (k.geld) { ui.geld = k.geld; saveUi(); return render(); }
-    if (k.city) { ui.akt = { city: k.city, f: ui.akt.f }; saveUi(); return render(true); }
-    if (k.af) { ui.akt = { city: ui.akt.city, f: k.af }; saveUi(); return render(true); }
+    if (k.city) { ui.akt = { city: k.city, f: ui.akt.f, q: "" }; saveUi(); return render(true); }
+    if (k.af) { ui.akt = Object.assign({}, ui.akt, { f: k.af }); saveUi(); return render(true); }
     if (k.aktgo) { var p = k.aktgo.split("|"); ui.akt = { city: p[0], f: p[1] }; ui.tab = "akt"; saveUi(); return render(); }
     if (k.puffer !== undefined) { state.puffer = Number(k.puffer); state.pufferU = now(); save(); return render(true); }
     if (k.mode) { ui.mode = k.mode; saveUi(); return render(true); }
@@ -647,15 +749,22 @@
     if (a === "keyCopy") { var key = syncCfg.key; return navigator.clipboard.writeText(key).then(function () { toast("Schlüssel kopiert"); }, function () { toast("Bitte den Schlüssel markieren und kopieren."); }); }
     if (a === "syncAus") { syncCfg = { server: syncCfg.server }; syncSaveCfg(); ui.zeigeKey = false; render(true); return toast("Abgleich auf diesem Gerät beendet."); }
   }
-  var SEL = "[data-act],[data-day],[data-go],[data-puffer],[data-sim],[data-edit],[data-geld],[data-city],[data-af],[data-aktgo],[data-row],[data-akt],[data-addto],[data-mode],[data-swap],[data-move],[data-drop],[data-restore],[data-reason],[data-pick]";
+  var SEL = "[data-tcheck],[data-tedit],[data-act],[data-day],[data-go],[data-puffer],[data-sim],[data-edit],[data-geld],[data-city],[data-af],[data-aktgo],[data-row],[data-akt],[data-addto],[data-mode],[data-swap],[data-move],[data-drop],[data-restore],[data-reason],[data-pick]";
   mainEl.addEventListener("click", function (e) { var el = e.target.closest(SEL); if (el) act(el); });
+  document.querySelector(".top").addEventListener("click", function (e) { var el = e.target.closest(SEL); if (el) act(el); });
   sheetRoot.addEventListener("click", function (e) { var el = e.target.closest(SEL); if (el && !el.closest("form") && !el.hasAttribute("data-pd") && !el.hasAttribute("data-pz")) act(el); });
   mainEl.addEventListener("change", function (e) {
     var el = e.target;
-    if (el.dataset.todo) { state.todos[el.dataset.todo] = { v: el.checked, u: now() }; save(); render(true); }
-    else if (el.id === "simDate") { ui.simDate = el.value || null; ui.akt.city = null; saveUi(); render(true); }
-    else if (el.id === "kJpy" || el.id === "kTwd") { var v = parseFloat(el.value); if (v > 0) { state.kurse = Object.assign({}, state.kurse, el.id === "kJpy" ? { jpy: v } : { twd: v }, { u: now() }); save(); toast("Kurs gespeichert"); } }
+    if (el.id === "simDate") { ui.simDate = el.value || null; ui.akt.city = null; saveUi(); render(true); }
+    else if (el.id === "kJpy" || el.id === "kTwd") { var v = zahl(el.value); if (v > 0) { state.kurse = Object.assign({}, state.kurse, el.id === "kJpy" ? { jpy: v } : { twd: v }, { u: now() }); save(); toast("Kurs gespeichert"); } }
+    else if (el.id === "aSuche") { el.blur(); }
     else if (el.id === "f-server") { syncCfg.server = el.value.trim().replace(/\/+$/, ""); syncSaveCfg(); }
+  });
+  mainEl.addEventListener("input", function (e) {
+    if (e.target.id !== "aSuche") return;
+    ui.akt = Object.assign({}, ui.akt, { q: e.target.value }); saveUi();
+    document.getElementById("aktList").innerHTML = aktListHtml();
+    document.querySelectorAll("[data-city]").forEach(function (b) { b.setAttribute("aria-pressed", String(!e.target.value.trim() && b.dataset.city === aktCity())); });
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
 
