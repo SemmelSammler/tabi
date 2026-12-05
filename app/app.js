@@ -40,8 +40,8 @@
      Abgeglichen (alle Geräte): reise, ausgaben, todos, mods, adds, kurse, puffer.
      Jede Änderung trägt einen Zeitstempel u – so lassen sich Änderungen von zwei Handys zusammenführen.
      Nur auf diesem Gerät (ui): Tab, Filter, Testdatum, Darstellung. */
-  function leer() { return { version: 1, reise: null, ausgaben: [], todos: {}, mods: {}, adds: [], kurse: { jpy: 174.4, twd: 35.6, u: 0 }, puffer: 15, pufferU: 0 }; }
-  function normal(s) { var b = leer(); s = Object.assign(b, s || {}); if (!s.kurse) s.kurse = b.kurse; return s; }
+  function leer() { return { version: 1, reise: null, ausgaben: [], todos: {}, mods: {}, adds: [], kurse: { jpy: 174.4, twd: 35.6, u: 0 }, puffer: 15, pufferU: 0, gast: { name: "", u: 0 } }; }
+  function normal(s) { var b = leer(); s = Object.assign(b, s || {}); if (!s.kurse) s.kurse = b.kurse; if (!s.gast) s.gast = b.gast; return s; }
   var state = (function () { try { return JSON.parse(localStorage.getItem(STORE)); } catch (e) { return null; } })();
   state = state ? normal(state) : DEMO ? normal(clone(DEMO)) : leer();
   var ui = (function () { try { return JSON.parse(localStorage.getItem(UI_STORE)) || {}; } catch (e) { return {}; } })();
@@ -63,11 +63,13 @@
       ausgaben: mergeList(a.ausgaben, b.ausgaben), adds: mergeList(a.adds, b.adds),
       todos: mergeMap(a.todos, b.todos), mods: mergeMap(a.mods, b.mods),
       kurse: (b.kurse.u || 0) > (a.kurse.u || 0) ? b.kurse : a.kurse,
-      puffer: (b.pufferU || 0) > (a.pufferU || 0) ? b.puffer : a.puffer, pufferU: Math.max(a.pufferU || 0, b.pufferU || 0) };
+      puffer: (b.pufferU || 0) > (a.pufferU || 0) ? b.puffer : a.puffer, pufferU: Math.max(a.pufferU || 0, b.pufferU || 0),
+      gast: (b.gast.u || 0) > (a.gast.u || 0) ? b.gast : a.gast };
   }
 
   var R = function () { return state.reise; };
-  function people() { var p = (R() && R().personen) || { J: "Person 1", L: "Person 2" }; return { J: p.J, L: p.L, G: "Gemeinschaftskonto" }; }
+  function people() { var p = (R() && R().personen) || { J: "Person 1", L: "Person 2" }; return { J: p.J, L: p.L, P: state.gast.name || "Gast", G: "Gemeinschaftskonto" }; }
+  function hasGast() { return !!state.gast.name || state.ausgaben.some(function (a) { return !a.del && (a.payer === "P" || a.fuer === "P" || a.fuer === "alle"); }); }
   function today() { return ui.simDate || isoOf(new Date()); }
   function rate(w) { return w === "JPY" ? state.kurse.jpy : w === "TWD" ? state.kurse.twd : 1; }
   function eurCat(c) { return c.p / rate(c.w); }
@@ -185,16 +187,39 @@
     var offen = byLand.Japan.tot + byLand.Taiwan.tot;
     return { paid: paid, offen: offen, gesamt: paid + offen, byLand: byLand, cats: cats, pufferSum: byLand.Japan.puffer + byLand.Taiwan.puffer, delta: sum(plan) - sum(R().plan) };
   }
-  function settle() {
-    var paid = { J: 0, L: 0 }, share = { J: 0, L: 0 }, by = { J: 0, L: 0, G: 0 };
-    ausgaben().forEach(function (a) {
-      var v = eurOf(a);
-      if (a.payer === "G") { paid.J += v / 2; paid.L += v / 2; } else paid[a.payer] += v;
-      if (a.typ !== "ausgleich") by[a.payer] += v;
-      if (a.fuer === "beide") { share.J += v / 2; share.L += v / 2; } else share[a.fuer] += v;
-    });
-    return { netJ: paid.J - share.J, by: by, share: share };
+  /* Abrechnung für bis zu drei Personen: J, L und ein Gast P. Gemeinschaftskonto G gehört J und L je zur Hälfte.
+     „beide“ = J und L je 1/2, „alle“ = J, L, P je 1/3. Saldo = bezahlt − Anteil; daraus die wenigsten Überweisungen. */
+  function anteile(a) {
+    var v = eurOf(a), f = a.fuer;
+    if (f === "beide") return { J: v / 2, L: v / 2, P: 0 };
+    if (f === "alle") return { J: v / 3, L: v / 3, P: v / 3 };
+    var o = { J: 0, L: 0, P: 0 }; o[f] = v; return o;
   }
+  function gezahlt(a) { var v = eurOf(a), o = { J: 0, L: 0, P: 0 }; if (a.payer === "G") { o.J = v / 2; o.L = v / 2; } else o[a.payer] = v; return o; }
+  function unser(a) { var s = anteile(a); return s.J + s.L; }   // Anteil von J und L zusammen – Grundlage für „pro Person“
+  function salden(list) {
+    var net = { J: 0, L: 0, P: 0 };
+    list.forEach(function (a) { var p = gezahlt(a), s = anteile(a); ["J", "L", "P"].forEach(function (k) { net[k] += p[k] - s[k]; }); });
+    return net;
+  }
+  function transfers(net) {
+    var deb = [], cred = [], out = [];
+    ["J", "L", "P"].forEach(function (k) { if (net[k] < -0.005) deb.push([k, -net[k]]); else if (net[k] > 0.005) cred.push([k, net[k]]); });
+    deb.sort(function (a, b) { return b[1] - a[1]; }); cred.sort(function (a, b) { return b[1] - a[1]; });
+    while (deb.length && cred.length) {
+      var m = Math.min(deb[0][1], cred[0][1]);
+      if (m >= 0.005) out.push({ from: deb[0][0], to: cred[0][0], amt: Math.round(m * 100) / 100 });
+      deb[0][1] -= m; cred[0][1] -= m;
+      if (deb[0][1] < 0.005) deb.shift(); if (cred[0] && cred[0][1] < 0.005) cred.shift();
+    }
+    return out;
+  }
+  function settle() {
+    var by = { J: 0, L: 0, G: 0, P: 0 }, share = { J: 0, L: 0, P: 0 };
+    spending().forEach(function (a) { by[a.payer] += eurOf(a); var s = anteile(a); share.J += s.J; share.L += s.L; share.P += s.P; });
+    return { by: by, share: share, tr: transfers(salden(ausgaben())) };
+  }
+  function fuerText(f) { var P = people(); return f === "beide" ? "für " + P.J + " & " + P.L : f === "alle" ? "für alle drei" : "nur " + P[f]; }
 
   /* ================= Bausteine ================= */
   function card(title, meta, body) { return '<div class="card"><div class="card-h"><h2>' + title + "</h2>" + (meta ? "<span>" + meta + "</span>" : "") + "</div>" + body + "</div>"; }
@@ -252,9 +277,9 @@
         card("Als Nächstes", offen.length + " offen", '<div class="list">' + (offen.slice(0, 5).map(todoLi).join("") || '<div class="empty">Alles erledigt.</div>') + "</div>" + '<button class="btn ghost" data-go="mehr">' + (offen.length > 5 ? "Alle " + offen.length + " To-dos" : "Alle To-dos") + "</button>") +
         (days[0] ? card("Erster Tag", dLabel(days[0].d), dayList(days[0])) : "") + "</section>";
     }
-    if (t > ende) return '<section class="view"><div class="card hero"><span class="label">Reise vorbei</span><span class="big">' + fmtE(sum(spending(), eurOf)) + '</span><span class="sub">unterwegs ausgegeben, zu zweit</span></div></section>';
+    if (t > ende) return '<section class="view"><div class="card hero"><span class="label">Reise vorbei</span><span class="big">' + fmtE(sum(spending(), unser) / 2) + '</span><span class="sub">pro Person unterwegs ausgegeben</span></div></section>';
     var day = days.find(function (x) { return x.d === t; });
-    var ist = sum(spending().filter(function (a) { return a.d === t; }), eurOf) / 2;
+    var ist = sum(spending().filter(function (a) { return a.d === t; }), unser) / 2;
     var planT = day ? day.kosten : 0, pct = planT ? Math.min(100, ist / planT * 100) : 0, city = day ? day.city : "Tokio";
     var w = wx(city, t), nx = day ? nextRow(day) : null, h = hotelOn(t), out = R().hotels.find(function (x) { return x.bis === t; });
     return '<section class="view"><div class="card hero"><div class="title-row"><span class="badge ' + landCls(city) + '">' + KANJI[city] + '</span><div><span class="label">Tag ' + (daysBetween(start, t) + 1) + " von " + (daysBetween(start, ende) + 1) + (w ? " · " + wxLine(w) : "") + "</span><h2>" + esc(day ? day.ort : "Unterwegs") + "</h2></div></div>" +
@@ -324,33 +349,36 @@
   }
   function expLi(a) {
     var P = people();
-    var who = a.typ === "ausgleich" ? P[a.payer] + " → " + P[a.fuer] : (a.payer === "G" ? "Gemeinsam" : P[a.payer]) + " · " + (a.fuer === "beide" ? "für beide" : "nur " + P[a.fuer]);
+    var who = a.typ === "ausgleich" ? P[a.payer] + " → " + P[a.fuer] : (a.payer === "G" ? "Gemeinsam" : P[a.payer]) + " · " + fuerText(a.fuer);
     return li({ t: esc(a.typ === "ausgleich" ? "Ausgleich" : a.n || a.k), s: esc(who + " · " + fmtN(a.b) + " " + CUR[a.w]), v: fmtE(eurOf(a), 2), vs: esc(a.typ === "ausgleich" ? "Ausgleich" : a.k), tag: "button", attrs: 'data-edit="' + a.id + '"' });
   }
   function viewAusgaben() {
-    var plan = effPlan(), sp = spending(), ist = sum(sp, eurOf) / 2, planVar = {}, istCat = {};
+    var plan = effPlan(), sp = spending(), ist = sum(sp, unser) / 2, planVar = {}, istCat = {};
     CATS.forEach(function (c) {
       planVar[c] = sum(plan.filter(function (r) { return r.k === c; })) + sum(R().posten.filter(function (r) { return r.k === c && r.st !== "bezahlt"; }));
-      istCat[c] = sum(sp.filter(function (a) { return a.k === c; }), eurOf) / 2;
+      istCat[c] = sum(sp.filter(function (a) { return a.k === c; }), unser) / 2;
     });
     var planSum = CATS.reduce(function (s, c) { return s + planVar[c]; }, 0);
     var list = ausgaben().sort(function (a, b) { return (b.d + b.ts).localeCompare(a.d + a.ts); }), groups = {}, keys = [];
     list.forEach(function (a) { if (!groups[a.d]) { groups[a.d] = []; keys.push(a.d); } groups[a.d].push(a); });
-    return '<div class="card hero"><span class="label">Unterwegs ausgegeben · pro Person</span><span class="big">' + fmtE2(ist) + '</span><span class="sub">zu zweit ' + fmtE2(ist * 2) + " · geplant " + fmtE(planSum) + " p. P. ohne Puffer</span></div>" +
+    return '<div class="card hero"><span class="label">Unterwegs ausgegeben · pro Person</span><span class="big">' + fmtE2(ist) + '</span><span class="sub">für euch zwei ' + fmtE2(ist * 2) + " · geplant " + fmtE(planSum) + " p. P. ohne Puffer" + (hasGast() ? " · Anteile von " + esc(people().P) + " sind nicht mitgezählt" : "") + "</span></div>" +
       card("Plan und Ist", "pro Person", CATS.map(function (c) { var p = planVar[c], i = istCat[c]; return '<div class="field"><div class="kv"><span>' + c + "</span><b>" + fmtE(i) + ' <span class="muted">/ ' + fmtE(p) + '</span></b></div><div class="bar"><i class="' + (i > p ? "over" : "") + '" style="width:' + (p ? Math.min(100, i / p * 100) : 0) + '%"></i></div></div>'; }).join("")) +
       (keys.length ? keys.map(function (d) { var arr = groups[d]; return card(dLabel(d), fmtE(sum(arr.filter(function (a) { return a.typ !== "ausgleich"; }), eurOf), 2), '<div class="list">' + arr.map(expLi).join("") + "</div>"); }).join("")
         : '<div class="card"><div class="empty">Noch nichts eingetragen. Tippe auf +, zum Beispiel für ein Bento für 1.200 ¥.</div></div>');
   }
   function viewAbrechnung() {
-    var s = settle(), P = people(), owe = Math.abs(s.netJ) >= 0.01;
-    var debtor = s.netJ > 0 ? "L" : "J", creditor = s.netJ > 0 ? "J" : "L";
+    var s = settle(), P = people(), g = hasGast(), tr = s.tr;
     var ausgl = ausgaben().filter(function (a) { return a.typ === "ausgleich"; });
-    function back(p) { return sum(ausgl.filter(function (a) { return a.fuer === p; }), eurOf); }
-    return '<div class="card hero"><span class="label">' + (owe ? esc(P[debtor]) + " schuldet " + esc(P[creditor]) : "Stand") + '</span><span class="big">' + (owe ? fmtE(Math.abs(s.netJ), 2) : "Alles ausgeglichen") + '</span><span class="sub">in Euro zum aktuellen Kurs, über alle Einträge</span>' + (owe ? '<button class="btn" data-act="ausgleich">Ausgleich eintragen</button>' : "") + "</div>" +
-      card("Wer hat bezahlt", "", '<div class="list">' + li({ t: esc(P.J), v: fmtE(s.by.J, 2) }) + li({ t: esc(P.L), v: fmtE(s.by.L, 2) }) + li({ t: "Gemeinschaftskonto", v: fmtE(s.by.G, 2) }) + "</div>") +
-      card("Wem gehört was", "Anteil am Verbrauch", '<div class="list">' + li({ t: esc(P.J), v: fmtE(s.share.J - back("J"), 2) }) + li({ t: esc(P.L), v: fmtE(s.share.L - back("L"), 2) }) + "</div>") +
+    var hero = !tr.length ? '<div class="card hero"><span class="label">Stand</span><span class="big">Alles ausgeglichen</span><span class="sub">über alle Einträge, in Euro zum aktuellen Kurs</span></div>'
+      : tr.length === 1 ? '<div class="card hero"><span class="label">' + esc(P[tr[0].from]) + " schuldet " + esc(P[tr[0].to]) + '</span><span class="big">' + fmtE(tr[0].amt, 2) + '</span><span class="sub">über alle Einträge, in Euro zum aktuellen Kurs</span><button class="btn" data-act="ausgleich" data-tr="0">Ausgleich eintragen</button></div>'
+      : '<div class="card hero"><span class="label">Offen · so wenige Überweisungen wie möglich</span><div class="list">' + tr.map(function (x, i) {
+          return li({ t: esc(P[x.from]) + " → " + esc(P[x.to]), s: esc(P[x.from]) + " schuldet " + esc(P[x.to]), v: fmtE(x.amt, 2), vs: '<button class="link" data-act="ausgleich" data-tr="' + i + '">Ausgleich</button>' });
+        }).join("") + '</div><span class="sub">in Euro zum aktuellen Kurs</span></div>';
+    return hero +
+      card("Wer hat bezahlt", "", '<div class="list">' + li({ t: esc(P.J), v: fmtE(s.by.J, 2) }) + li({ t: esc(P.L), v: fmtE(s.by.L, 2) }) + li({ t: "Gemeinschaftskonto", v: fmtE(s.by.G, 2) }) + (g ? li({ t: esc(P.P), v: fmtE(s.by.P, 2) }) : "") + "</div>") +
+      card("Wem gehört was", "Anteil am Verbrauch", '<div class="list">' + li({ t: esc(P.J), v: fmtE(s.share.J, 2) }) + li({ t: esc(P.L), v: fmtE(s.share.L, 2) }) + (g ? li({ t: esc(P.P), v: fmtE(s.share.P, 2) }) : "") + "</div>") +
       (ausgl.length ? card("Ausgleichszahlungen", "", '<div class="list">' + ausgl.map(expLi).join("") + "</div>") : "") +
-      '<p class="hint">So wird gerechnet: Was „für beide“ ist, zählt je zur Hälfte. Das Gemeinschaftskonto gehört euch beiden je zur Hälfte – zahlt es etwas nur für eine Person, schuldet diese der anderen die Hälfte. Ausgleichszahlungen zählen nicht als Ausgabe.</p>';
+      '<p class="hint">So wird gerechnet: „Für ' + esc(P.J) + " & " + esc(P.L) + "“ zählt je zur Hälfte, „für alle drei“ je ein Drittel. Das Gemeinschaftskonto gehört " + esc(P.J) + " und " + esc(P.L) + " je zur Hälfte. Ausgleichszahlungen zählen nicht als Ausgabe." + (g ? " " + esc(P.P) + "s Anteil steckt nicht in eurem Budget pro Person." : "") + "</p>";
   }
   function viewMehr() {
     var t = today(), mode = ui.mode || "system", r = R(), parts = [];
@@ -361,6 +389,7 @@
       parts.push(card("Hotels", "", '<div class="list">' + r.hotels.map(function (h) { var live = t >= h.von && t < h.bis; return li({ t: esc(h.n) + (live ? ' <span class="accent">· jetzt</span>' : ""), s: esc(h.o + " · " + dShort(h.von) + "–" + dShort(h.bis) + " · " + daysBetween(h.von, h.bis) + " Nächte · " + fmtE(h.p) + " zu zweit") + "<br>" + esc(h.info), v: '<span class="pill ' + (h.st === "bezahlt" ? "ok" : "") + '">' + esc(h.st) + "</span>" }); }).join("") + "</div>"));
       parts.push(card("Wechselkurse", "", '<div class="btn-row"><label class="field"><span>1 € in Yen</span><input id="kJpy" type="text" inputmode="decimal" value="' + String(state.kurse.jpy).replace(".", ",") + '"></label><label class="field"><span>1 € in NT$</span><input id="kTwd" type="text" inputmode="decimal" value="' + String(state.kurse.twd).replace(".", ",") + '"></label></div><p class="hint">Gilt für Ausgaben, Aktivitätspreise und die Abrechnung.</p>'));
     }
+    if (r) parts.push(card("Mitreisende", "", '<label class="field"><span>Dritte Person (für Ausgaben „für alle drei“)</span><input id="gastName" type="text" maxlength="30" autocomplete="off" placeholder="Name, z. B. eine Freundin" value="' + esc(state.gast.name) + '"></label><p class="hint">Leer lassen, wenn ihr zu zweit seid. Ihr Anteil wird aus eurem Budget pro Person herausgerechnet.</p>'));
     parts.push(syncCard());
     parts.push(card("Darstellung", "", seg("mode", [["system", "System"], ["hell", "Hell"], ["dunkel", "Dunkel"]], mode)));
     parts.push(card("Daten", "", '<p class="hint">Ein Backup ist eine Datei mit allem (Ausgaben, Änderungen, To-dos). Die Reisedatei lädst du nur neu, wenn es eine neue Version gibt.</p>' +
@@ -419,7 +448,7 @@
 
   function openDay(iso) {
     var day = getDays().find(function (d) { return d.d === iso; });
-    var ist = sum(spending().filter(function (a) { return a.d === iso; }), eurOf) / 2;
+    var ist = sum(spending().filter(function (a) { return a.d === iso; }), unser) / 2;
     var w = wx(day.city, iso);
     openSheet(dLabel(iso) + " · " + esc(day.ort), (w ? '<div class="kv"><span>Wetter</span><b>' + esc(wxLine(w)) + "</b></div>" + (rainy(w) ? '<button class="btn ghost" data-aktgo="' + day.city + '|drinnen">Regen? Drinnen-Aktivitäten</button>' : "") : "") + '<div class="stats"><div class="stat"><b>' + fmtE(day.kosten) + '</b><span>geplant p. P.</span></div><div class="stat"><b>' + fmtE2(ist) + '</b><span>ausgegeben</span></div><div class="stat"><b>' + day.items.filter(isAct).length + "</b><span>Aktivitäten</span></div></div>" +
       dayList(day) + '<button class="btn ghost" data-addto="' + iso + '">Aktivität hinzufügen</button>');
@@ -541,12 +570,9 @@
       };
     });
   }
-  function previewDebt(v, payer, fuer) {
-    var P = people();
-    if (payer !== "G" && fuer === "beide") return " · " + P[payer === "J" ? "L" : "J"] + " schuldet " + P[payer] + " " + fmtE(v / 2, 2);
-    if (payer !== "G" && fuer !== payer) return " · " + P[fuer] + " schuldet " + P[payer] + " " + fmtE(v, 2);
-    if (payer === "G" && fuer !== "beide") return " · " + P[fuer] + " schuldet " + P[fuer === "J" ? "L" : "J"] + " " + fmtE(v / 2, 2);
-    return " · keine Schulden";
+  function previewDebt(v, payer, fuer, w) {
+    var P = people(), tr = transfers(salden([{ b: v * rate(w), w: w, payer: payer, fuer: fuer }]));
+    return tr.length ? " · " + tr.map(function (x) { return P[x.from] + " schuldet " + P[x.to] + " " + fmtE(x.amt, 2); }).join(", ") : " · keine Schulden";
   }
   function upsertAusgabe(entry) {
     var i = state.ausgaben.findIndex(function (x) { return x.id === entry.id; });
@@ -562,18 +588,19 @@
   function openExpense(id) {
     var a = id ? state.ausgaben.find(function (x) { return x.id === id; }) : null;
     if (a && a.typ === "ausgleich") return openSettle(a);
-    var t = today(), dd = getDays().find(function (d) { return d.d === t; }), land = dd && dd.reise, P = people();
+    var t = today(), dd = getDays().find(function (d) { return d.d === t; }), land = dd && dd.reise, P = people(), g = hasGast();
     var st = { w: a ? a.w : land === "Taiwan" ? "TWD" : land === "Japan" ? "JPY" : "EUR", k: a ? a.k : "Verpflegung", payer: a ? a.payer : ui.lastPayer, fuer: a ? a.fuer : "beide" };
     openSheet(a ? "Ausgabe ändern" : "Neue Ausgabe", '<form id="expForm" class="view" novalidate style="padding:0">' +
       '<div class="amount"><input id="eBetrag" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="' + (a ? String(a.b).replace(".", ",") : "") + '" aria-label="Betrag">' + seg("w", [["JPY", "¥"], ["TWD", "NT$"], ["EUR", "€"]], st.w) + "</div>" +
-      '<div class="field"><span>Wer hat bezahlt?</span>' + seg("payer", [["J", esc(P.J)], ["L", esc(P.L)], ["G", "Gemeinsam"]], st.payer) + "</div>" +
-      '<div class="field"><span>Für wen?</span>' + seg("fuer", [["beide", "Für beide"], ["J", esc(P.J)], ["L", esc(P.L)]], st.fuer) + "</div>" +
+      '<div class="field"><span>Wer hat bezahlt?</span>' + seg("payer", [["J", esc(P.J)], ["L", esc(P.L)], ["G", "Gemeinsam"]].concat(g ? [["P", esc(P.P)]] : []), st.payer) + "</div>" +
+      '<div class="field"><span>Für wen?</span><div class="chips">' + [["beide", esc(P.J) + " & " + esc(P.L)]].concat(g ? [["alle", "Alle drei"]] : []).concat([["J", "Nur " + esc(P.J)], ["L", "Nur " + esc(P.L)]]).concat(g ? [["P", "Nur " + esc(P.P)]] : [])
+        .map(function (o) { return '<button type="button" class="chip" data-fuer="' + o[0] + '" aria-pressed="' + (o[0] === st.fuer) + '">' + o[1] + "</button>"; }).join("") + "</div></div>" +
       '<div class="field"><span>Kategorie</span><div class="chips">' + CATS.map(function (c) { return '<button type="button" class="chip" data-k="' + c + '" aria-pressed="' + (c === st.k) + '">' + c + "</button>"; }).join("") + "</div></div>" +
       '<label class="field"><span>Wofür</span><input id="eNotiz" type="text" maxlength="60" placeholder="z. B. Ramen in Shinjuku" value="' + esc(a ? a.n : "") + '"></label>' +
       '<label class="field"><span>Datum</span><input id="eDatum" type="date" value="' + (a ? a.d : t) + '"></label>' +
       '<p class="hint" id="ePreview"></p><button class="btn" type="submit">' + (a ? "Speichern" : "Eintragen") + "</button>" + (a ? '<button class="btn ghost" type="button" id="eDel">Löschen</button>' : "") + "</form>", function (root) {
       var inp = root.querySelector("#eBetrag");
-      function prev() { var b = zahl(inp.value), out = root.querySelector("#ePreview"); if (!(b > 0)) { out.textContent = ""; return; } var v = b / rate(st.w); out.textContent = "= " + fmtE(v, 2) + previewDebt(v, st.payer, st.fuer); }
+      function prev() { var b = zahl(inp.value), out = root.querySelector("#ePreview"); if (!(b > 0)) { out.textContent = ""; return; } var v = b / rate(st.w); out.textContent = "= " + fmtE(v, 2) + previewDebt(v, st.payer, st.fuer, st.w); }
       ["w", "payer", "fuer", "k"].forEach(function (name) {
         root.querySelectorAll("[data-" + name + "]").forEach(function (b) { b.onclick = function () { st[name] = b.dataset[name]; root.querySelectorAll("[data-" + name + "]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); prev(); }; });
       });
@@ -589,10 +616,9 @@
       armDelete(root, a);
     });
   }
-  function openSettle(a) {
-    var s = settle(), P = people();
-    var from = a ? a.payer : s.netJ > 0 ? "L" : "J", to = from === "J" ? "L" : "J";
-    var amt = a ? a.b : Math.round(Math.abs(s.netJ) * 100) / 100;
+  function openSettle(a, i) {
+    var P = people(), x = a ? null : settle().tr[i || 0]; if (!a && !x) return;
+    var from = a ? a.payer : x.from, to = a ? a.fuer : x.to, amt = a ? a.b : x.amt;
     openSheet("Ausgleich", '<p class="hint">' + esc(P[from]) + " zahlt " + esc(P[to]) + ' zurück. Das zählt nicht als Ausgabe.</p><label class="field"><span>Betrag in Euro</span><input id="sBetrag" type="text" inputmode="decimal" value="' + String(amt).replace(".", ",") + '"></label>' +
       '<label class="field"><span>Datum</span><input id="sDatum" type="date" value="' + (a ? a.d : today()) + '"></label><button class="btn" id="sOk">' + (a ? "Speichern" : "Eintragen") + "</button>" + (a ? '<button class="btn ghost" id="eDel">Löschen</button>' : ""), function (root) {
       root.querySelector("#sOk").onclick = function () {
@@ -729,7 +755,7 @@
     if (k.mode) { ui.mode = k.mode; saveUi(); return render(true); }
     if (k.sim !== undefined) { ui.simDate = k.sim || null; ui.akt.city = null; saveUi(); render(true); return toast(ui.simDate ? "Testdatum gesetzt" : "Echtes Datum"); }
     var a = k.act;
-    if (a === "ausgleich") return openSettle();
+    if (a === "ausgleich") return openSettle(null, +k.tr || 0);
     if (a === "reiseLaden") { fileMode = "reise"; return fileIn.click(); }
     if (a === "backupLaden") { fileMode = "backup"; return fileIn.click(); }
     if (a === "backupSpeichern") return backupSpeichern();
@@ -758,6 +784,7 @@
     if (el.id === "simDate") { ui.simDate = el.value || null; ui.akt.city = null; saveUi(); render(true); }
     else if (el.id === "kJpy" || el.id === "kTwd") { var v = zahl(el.value); if (v > 0) { state.kurse = Object.assign({}, state.kurse, el.id === "kJpy" ? { jpy: v } : { twd: v }, { u: now() }); save(); toast("Kurs gespeichert"); } }
     else if (el.id === "aSuche") { el.blur(); }
+    else if (el.id === "gastName") { state.gast = { name: el.value.trim(), u: now() }; save(); toast(state.gast.name ? "Gespeichert: " + state.gast.name : "Dritte Person entfernt"); }
     else if (el.id === "f-server") { syncCfg.server = el.value.trim().replace(/\/+$/, ""); syncSaveCfg(); }
   });
   mainEl.addEventListener("input", function (e) {

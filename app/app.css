@@ -135,5 +135,5 @@ input[type="search"] { -webkit-appearance: none; appearance: none; }
 .toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toast button { flex: none; background: none; border: 0; color: var(--bg); font-weight: 600; text-decoration: underline; padding: 0; font-size: var(--t2); }
 
-.link { color: var(--accent); font-size: var(--t2); font-weight: 600; text-decoration: none; }
+.link { background: none; border: 0; padding: var(--sp1) 0; color: var(--accent); font-size: var(--t2); font-weight: 600; text-decoration: none; }
 .hero .li { padding: var(--sp2) 0; border-top: 1px solid var(--line); }

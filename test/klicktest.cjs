@@ -70,6 +70,17 @@ const reise = path.join(__dirname, "reise-test.json");
     await ph.click('[data-geld="abrechnung"]');
     const stand = await ph.locator(".hero .big").innerText();
     ok(stand.replace(/\s/g, "") === "22,94€", "Abrechnung stimmt (" + stand + ")");
+    // Zu dritt: Gast eintragen, Gast zahlt 5.232 ¥ (= 30 €) für alle drei
+    await ph.click('[data-tab="mehr"]'); await ph.fill("#gastName", "Kim"); await ph.dispatchEvent("#gastName", "change");
+    await ph.click('[data-tab="geld"]'); await ph.click('[data-geld="ausgaben"]');
+    await ph.click("#fab"); await ph.fill("#eBetrag", "5232"); await ph.click('.sheet [data-w="JPY"]'); await ph.click('.sheet [data-payer="P"]'); await ph.click('.sheet [data-fuer="alle"]');
+    await ph.fill("#eNotiz", "Zug zu dritt"); await ph.screenshot({ path: path.join(out, "iphone-ausgabe-zu-dritt.png") }); await ph.click('#expForm button[type="submit"]');
+    await ph.click('[data-geld="abrechnung"]');
+    const txt = await ph.locator(".hero").innerText();
+    ok(/Sam → Kim[\s\S]*20,00/.test(txt) && /Sam → Alex[\s\S]*12,94/.test(txt), "Abrechnung zu dritt stimmt (Sam → Kim 20,00 €, Sam → Alex 12,94 €)");
+    await ph.click('.hero [data-tr="0"]'); await ph.click("#sOk");
+    const txt2 = await ph.locator(".hero").innerText();
+    ok(!/Kim/.test(txt2) && /12,94/.test(txt2), "Ausgleich an Kim eingetragen, Rest bleibt offen");
     await ph.screenshot({ path: path.join(out, "iphone-abrechnung.png") });
     await ph.click('[data-tab="akt"]'); await ph.screenshot({ path: path.join(out, "iphone-aktivitaeten.png") });
     await ph.click('[data-tab="heute"]'); await ph.screenshot({ path: path.join(out, "iphone-heute.png") });
