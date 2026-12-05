@@ -420,7 +420,7 @@
     mehr: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>'
   };
   var TABS = [["heute", "Heute"], ["plan", "Plan"], ["akt", "Aktivitäten"], ["geld", "Geld"], ["mehr", "Mehr"]];
-  document.getElementById("app").innerHTML = '<div class="app"><header class="top"><h1>旅 ' + esc(CFG.name) + ' <span>· ' + '<span id="tripName"></span></span></h1><button class="today" data-go="mehr" aria-label="Abgleich und Einstellungen"><span id="todayChip"></span><span class="sdot" id="syncDot" hidden></span></button></header><main class="main" id="main"></main>' +
+  document.getElementById("app").innerHTML = '<div class="app"><header class="top"><h1>旅 ' + esc(CFG.name) + ' <span>· ' + '<span id="tripName"></span></span></h1><div class="top-r"><button class="rech" data-act="rechner" aria-label="Währungsrechner">¥ ⇄ €</button><button class="today" data-go="mehr" aria-label="Abgleich und Einstellungen"><span id="todayChip"></span><span class="sdot" id="syncDot" hidden></span></button></div></header><main class="main" id="main"></main>' +
     '<nav class="tabs" role="tablist" aria-label="Bereiche">' + TABS.map(function (t) { return '<button class="tab" role="tab" data-tab="' + t[0] + '">' + ICON[t[0]] + t[1] + "</button>"; }).join("") + '</nav></div><div id="sheetRoot"></div><div id="toastRoot"></div>';
   mainEl = document.getElementById("main"); sheetRoot = document.getElementById("sheetRoot"); toastRoot = document.getElementById("toastRoot");
 
@@ -597,13 +597,37 @@
       upsertAusgabe({ id: a.id, del: true, u: now() }); save(); closeSheet(); render(true); toast("Gelöscht");
     };
   }
-  function openExpense(id) {
+  /* Währungsrechner: in beide Richtungen, Kurs aus „Mehr → Wechselkurse“ */
+  function openRechner() {
+    var dd = getDays().find(function (d) { return d.d === today(); }), st = { w: dd && dd.reise === "Taiwan" ? "TWD" : dd && dd.reise === "Japan" ? "JPY" : ui.rechW || "JPY" };
+    function quick() { return (st.w === "JPY" ? [500, 1000, 3000, 5000, 10000] : [100, 300, 500, 1000, 3000]).map(function (v) { return '<button type="button" class="chip" data-rq="' + v + '">' + fmtN(v) + " " + CUR[st.w] + "</button>"; }).join(""); }
+    openSheet("Umrechnen", seg("rw", [["JPY", "¥ Yen"], ["TWD", "NT$ Taiwan-Dollar"]], st.w) +
+      '<label class="field"><span id="rLab">' + (st.w === "JPY" ? "Yen" : "Taiwan-Dollar") + '</span><div class="amount one"><input id="rL" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></div></label>' +
+      '<label class="field"><span>Euro</span><div class="amount one"><input id="rE" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></div></label>' +
+      '<div class="chips" id="rQuick">' + quick() + '</div><p class="hint" id="rKurs"></p><button class="btn" id="rAdd">Als Ausgabe eintragen</button>', function (root) {
+      var L = root.querySelector("#rL"), E = root.querySelector("#rE");
+      function kurs() { root.querySelector("#rKurs").textContent = "Kurs: 1 € = " + String(rate(st.w)).replace(".", ",") + " " + CUR[st.w] + " · ändern unter Mehr → Wechselkurse"; }
+      function fromL() { var v = zahl(L.value); E.value = v >= 0 ? new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v / rate(st.w)) : ""; }
+      function fromE() { var v = zahl(E.value); L.value = v >= 0 ? fmtN(Math.round(v * rate(st.w))) : ""; }
+      L.oninput = fromL; E.oninput = fromE;
+      root.querySelectorAll("[data-rw]").forEach(function (b) { b.onclick = function () {
+        st.w = b.dataset.rw; ui.rechW = st.w; saveUi();
+        root.querySelectorAll("[data-rw]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        root.querySelector("#rLab").textContent = st.w === "JPY" ? "Yen" : "Taiwan-Dollar"; root.querySelector("#rQuick").innerHTML = quick(); kurs();
+        if (L.value) fromL(); else if (E.value) fromE();
+      }; });
+      root.querySelector("#rQuick").onclick = function (e) { var q = e.target.closest("[data-rq]"); if (q) { L.value = fmtN(+q.dataset.rq); fromL(); } };
+      root.querySelector("#rAdd").onclick = function () { var v = zahl(L.value); closeSheet(); openExpense(null, v > 0 ? { b: Math.round(v), w: st.w } : { w: st.w }); };
+      kurs(); setTimeout(function () { L.focus(); }, 50);
+    });
+  }
+  function openExpense(id, pre) {
     var a = id ? state.ausgaben.find(function (x) { return x.id === id; }) : null;
     if (a && a.typ === "ausgleich") return openSettle(a);
     var t = today(), dd = getDays().find(function (d) { return d.d === t; }), land = dd && dd.reise, P = people(), g = hasGast();
-    var st = { w: a ? a.w : land === "Taiwan" ? "TWD" : land === "Japan" ? "JPY" : ui.lastW || "JPY", k: a ? a.k : "Verpflegung", payer: a ? a.payer : ui.lastPayer, fuer: a ? a.fuer : "beide" };
+    var st = { w: a ? a.w : pre && pre.w ? pre.w : land === "Taiwan" ? "TWD" : land === "Japan" ? "JPY" : ui.lastW || "JPY", k: a ? a.k : "Verpflegung", payer: a ? a.payer : ui.lastPayer, fuer: a ? a.fuer : "beide" };
     openSheet(a ? "Ausgabe ändern" : "Neue Ausgabe", '<form id="expForm" class="view" novalidate style="padding:0">' +
-      '<div class="amount"><input id="eBetrag" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="' + (a ? String(a.b).replace(".", ",") : "") + '" aria-label="Betrag">' + seg("w", [["JPY", "¥"], ["TWD", "NT$"], ["EUR", "€"]], st.w) + "</div>" +
+      '<div class="amount"><input id="eBetrag" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="' + (a ? String(a.b).replace(".", ",") : pre && pre.b ? String(pre.b) : "") + '" aria-label="Betrag">' + seg("w", [["JPY", "¥"], ["TWD", "NT$"], ["EUR", "€"]], st.w) + "</div>" +
       '<div class="field"><span>Wer hat bezahlt?</span>' + seg("payer", [["J", esc(P.J)], ["L", esc(P.L)], ["G", "Gemeinsam"]].concat(g ? [["P", esc(P.P)]] : []), st.payer) + "</div>" +
       '<div class="field"><span>Für wen?</span><div class="chips">' + [["beide", esc(P.J) + " & " + esc(P.L)]].concat(g ? [["alle", "Alle drei"]] : []).concat([["J", "Nur " + esc(P.J)], ["L", "Nur " + esc(P.L)]]).concat(g ? [["P", "Nur " + esc(P.P)]] : [])
         .map(function (o) { return '<button type="button" class="chip" data-fuer="' + o[0] + '" aria-pressed="' + (o[0] === st.fuer) + '">' + o[1] + "</button>"; }).join("") + "</div></div>" +
@@ -770,6 +794,7 @@
     if (k.sim !== undefined) { ui.simDate = k.sim || null; ui.akt.city = null; saveUi(); render(true); return toast(ui.simDate ? "Testdatum gesetzt" : "Echtes Datum"); }
     var a = k.act;
     if (a === "ausgleich") return openSettle(null, +k.tr || 0);
+    if (a === "rechner") return openRechner();
     if (a === "reiseLaden") { fileMode = "reise"; return fileIn.click(); }
     if (a === "backupLaden") { fileMode = "backup"; return fileIn.click(); }
     if (a === "backupSpeichern") return backupSpeichern();

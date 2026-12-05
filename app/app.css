@@ -158,3 +158,9 @@ input[type="search"] { -webkit-appearance: none; appearance: none; }
 .cat-Unterkünfte { background: var(--c-unterkuenfte); } .cat-Sonstiges { background: var(--c-sonstiges); }
 .chip[data-k] .cdot { margin-right: 6px; }
 .li.past { opacity: .55; }
+.top-r { display: flex; align-items: center; gap: var(--sp3); }
+.rech { height: 32px; padding: 0 var(--sp3); border-radius: 999px; border: 0; background: var(--surface-2); color: var(--ink); font-size: var(--t2); font-weight: 600; white-space: nowrap; }
+.amount.one { grid-template-columns: minmax(0, 1fr); }
+.top h1 { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.today { white-space: nowrap; }
+@media (max-width: 430px) { .top h1 span { display: none; } }
