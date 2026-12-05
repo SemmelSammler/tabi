@@ -1,7 +1,7 @@
 /* Aufbau der Oberfläche. Farben/Abstände nur über tokens.css. Kein !important. */
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: var(--t3); line-height: 1.4; font-weight: 400; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
+body { background: var(--pat-soft) 0 0 / 40px 20px, var(--bg); color: var(--ink); font-family: var(--font); font-size: var(--t3); line-height: 1.4; font-weight: 400; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
 body.locked { overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
 button { cursor: pointer; }
@@ -17,7 +17,7 @@ p { font-weight: 400; }
 /* Rahmen (wie in der Vorlage: die Seite selbst scrollt, Kopf klebt oben, Tab-Leiste ist fest unten).
    So stimmt die Höhe auch in der Home-Bildschirm-App am iPhone – ein eigener 100%-hoher Rahmen ließ dort unten einen Streifen frei. */
 .app { max-width: 560px; margin: 0 auto; }
-.top { position: sticky; top: 0; z-index: 10; background: var(--bg); display: flex; align-items: center; justify-content: space-between; gap: var(--sp3); padding: calc(env(safe-area-inset-top, 0px) + var(--sp3)) var(--gutter-r) var(--sp3) var(--gutter-l); }
+.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: space-between; gap: var(--sp3); padding: calc(env(safe-area-inset-top, 0px) + var(--sp3)) var(--gutter-r) var(--sp3) var(--gutter-l); }
 .top h1 { font-size: var(--t3); }
 .top h1 span { color: var(--muted); font-weight: 400; }
 .today { font-size: var(--t2); color: var(--muted); display: flex; align-items: center; gap: var(--sp2); background: none; border: 0; padding: 0; }
@@ -26,7 +26,7 @@ p { font-weight: 400; }
 .today.sim { color: var(--warn); }
 .main { min-height: 100vh; padding: 0 var(--gutter-r) calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 88px) var(--gutter-l); }
 .view { display: flex; flex-direction: column; gap: var(--sp4); }
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); background: var(--surface); padding: var(--sp1) var(--gutter-r) calc(var(--sp1) + env(safe-area-inset-bottom, 0px)) var(--gutter-l); }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); background: var(--pat-soft) 0 0 / 40px 20px, var(--surface); padding: var(--sp1) var(--gutter-r) calc(var(--sp1) + env(safe-area-inset-bottom, 0px)) var(--gutter-l); }
 .tab { background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--sp2) 0 var(--sp1); color: var(--faint); font-size: var(--t1); }
 .tab svg { width: 22px; height: 22px; padding: 3px 16px; box-sizing: content-box; border-radius: 999px; transition: background-color .2s; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .tab[aria-selected="true"] { color: var(--accent); font-weight: 600; }
@@ -37,7 +37,7 @@ p { font-weight: 400; }
 .card-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp3); }
 .card-h h2 { font-size: var(--t3); }
 .card-h span { font-size: var(--t2); color: var(--muted); }
-.hero { gap: var(--sp2); border: 0; color: var(--ink); background: linear-gradient(135deg, var(--hero-a), var(--hero-b));
+.hero { gap: var(--sp2); border: 0; color: var(--ink); background: var(--pat-hero) 0 0 / 40px 20px, linear-gradient(135deg, var(--hero-a), var(--hero-b));
   --ink: var(--hero-ink); --muted: rgb(58 20 38 / .72); --faint: rgb(58 20 38 / .5); --line: rgb(58 20 38 / .14);
   --surface: rgb(255 255 255 / .6); --surface-2: rgb(255 255 255 / .4); --accent: var(--hero-ink); --on-accent: #ffe3ec; --bad: #b3243a; --warn: #8a5a00; }
 .hero .badge { background: #3b2a40; color: #ffb3cd; }
@@ -131,7 +131,7 @@ input::-webkit-date-and-time-value { text-align: left; }
 
 /* Fenster von unten + Meldung */
 .sheet-back { position: fixed; inset: 0; background: rgb(0 0 0 / .45); z-index: 20; }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-width: 560px; margin: 0 auto; max-height: calc(100% - env(safe-area-inset-top, 0px) - 16px); display: flex; flex-direction: column; background: var(--bg); border-radius: var(--r-card) var(--r-card) 0 0; border-top: 1px solid var(--line); }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-width: 560px; margin: 0 auto; max-height: calc(100% - env(safe-area-inset-top, 0px) - 16px); display: flex; flex-direction: column; background: linear-gradient(to bottom, transparent, var(--bg) 84px) 0 0 / 100% 100% no-repeat, var(--pat-sheet) 0 0 / 40px 20px, var(--bg); border-radius: var(--r-card) var(--r-card) 0 0; border-top: 1px solid var(--line); }
 .grab { width: 40px; height: 5px; border-radius: 999px; background: var(--line); margin: var(--sp2) auto 0; flex: none; }
 .sheet-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp3); padding: var(--sp2) var(--gutter-r) var(--sp3) var(--gutter-l); }
 .sheet { transition: transform .15s ease-out; }
